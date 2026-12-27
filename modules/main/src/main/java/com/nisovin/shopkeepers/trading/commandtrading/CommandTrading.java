@@ -1,6 +1,5 @@
 package com.nisovin.shopkeepers.trading.commandtrading;
 
-import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -11,6 +10,7 @@ import com.nisovin.shopkeepers.api.events.ShopkeeperTradeEvent;
 import com.nisovin.shopkeepers.util.inventory.SKItemUtils;
 
 import de.blablubbabc.commons.logging.Log;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.inventory.UnmodifiableItemStack;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
@@ -25,7 +25,7 @@ public class CommandTrading implements Listener {
 	}
 
 	public void onEnable() {
-		Bukkit.getPluginManager().registerEvents(this, plugin);
+		EventUtils.registerEvents(this, plugin);
 	}
 
 	public void onDisable() {

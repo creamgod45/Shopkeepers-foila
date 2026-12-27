@@ -87,7 +87,7 @@ public class FrogShop extends BabyableShop<Frog> {
 	}
 
 	private void applyVariant() {
-		Frog entity = this.getEntity();
+		Frog entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setVariant(this.getVariant());

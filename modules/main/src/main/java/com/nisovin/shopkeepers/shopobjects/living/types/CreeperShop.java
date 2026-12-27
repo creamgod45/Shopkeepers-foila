@@ -86,7 +86,7 @@ public class CreeperShop extends SKLivingShopObject<Creeper> {
 	}
 
 	private void applyPowered() {
-		Creeper entity = this.getEntity();
+		Creeper entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setPowered(this.isPowered());

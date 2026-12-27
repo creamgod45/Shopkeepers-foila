@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -13,6 +12,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import com.nisovin.shopkeepers.lang.Messages;
 
 import de.blablubbabc.commons.text.util.TextHelpers;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 
 class ShopCreationItemSelectionTask implements Runnable {
 
@@ -94,7 +94,7 @@ class ShopCreationItemSelectionTask implements Runnable {
 	private void start() {
 		// Cancel previous task if already active:
 		this.cancel();
-		bukkitTask = Bukkit.getScheduler().runTaskLater(plugin, this, DELAY_TICKS);
+		bukkitTask = RegionThreading.runForEntity(plugin, player, this, DELAY_TICKS);
 	}
 
 	// Note: Performs no cleanup.

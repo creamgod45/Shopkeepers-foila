@@ -69,7 +69,8 @@ public class DebugListener implements Listener {
 		HandlerList.unregisterAll(this);
 	}
 
-	private void handleEvent(Event event) {
+	// Synchronized: On regionized servers, and for async events, this is called by multiple threads.
+	private synchronized void handleEvent(Event event) {
 		String eventName = event.getEventName();
 		EventData data = eventData.computeIfAbsent(eventName, key -> new EventData());
 		assert data != null;

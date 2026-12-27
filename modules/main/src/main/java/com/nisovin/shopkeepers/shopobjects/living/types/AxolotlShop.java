@@ -90,7 +90,7 @@ public class AxolotlShop extends BabyableShop<Axolotl> {
 	}
 
 	private void applyVariant() {
-		Axolotl entity = this.getEntity();
+		Axolotl entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setVariant(this.getVariant());

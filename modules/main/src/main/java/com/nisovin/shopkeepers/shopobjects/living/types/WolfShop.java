@@ -124,7 +124,7 @@ public class WolfShop extends SittableShop<Wolf> {
 	}
 
 	private void applyAngry() {
-		Wolf entity = this.getEntity();
+		Wolf entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		// Only marks the wolf as angry for a random duration. We therefore apply this state again
@@ -179,7 +179,7 @@ public class WolfShop extends SittableShop<Wolf> {
 	}
 
 	private void applyCollarColor() {
-		Wolf entity = this.getEntity();
+		Wolf entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		DyeColor collarColor = this.getCollarColor();
@@ -239,7 +239,7 @@ public class WolfShop extends SittableShop<Wolf> {
 	}
 
 	private void applyVariant() {
-		Wolf entity = this.getEntity();
+		Wolf entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setVariant(this.getVariant());

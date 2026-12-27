@@ -30,7 +30,10 @@ import com.nisovin.shopkeepers.config.Settings;
 
 import de.blablubbabc.commons.util.bukkit.ChunkCoords;
 import de.blablubbabc.commons.util.bukkit.EntityUtils;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.bukkit.MutableChunkCoords;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
+import de.blablubbabc.commons.util.bukkit.SchedulerUtils;
 import de.blablubbabc.commons.util.bukkit.WorldUtils;
 import de.blablubbabc.commons.util.java.CyclicCounter;
 import de.blablubbabc.commons.util.java.RateLimiter;
@@ -179,6 +182,8 @@ public class EntityAI implements Listener {
 		// Active by default for fast initial reactions in case players are nearby:
 		public boolean activeGravity;
 		public boolean activeAI = true;
+		// Only used on regionized servers:
+		public boolean regionTaskPending = false;
 
 		public ChunkData(ChunkCoords chunkCoords, boolean activeGravity) {
 			this.chunkCoords = chunkCoords;
@@ -220,7 +225,7 @@ public class EntityAI implements Listener {
 		customGravityEnabled = _isCustomGravityEnabled();
 
 		// Register listener:
-		Bukkit.getPluginManager().registerEvents(this, plugin);
+		EventUtils.registerEvents(this, plugin);
 
 		// Start task:
 		this.startTask();
@@ -381,7 +386,7 @@ public class EntityAI implements Listener {
 
 		// Start AI task:
 		int tickPeriod = Settings.entityBehaviorTickPeriod;
-		aiTask = Bukkit.getScheduler().runTaskTimer(
+		aiTask = RegionThreading.runGlobalTimer(
 				plugin,
 				new TickTask(),
 				tickPeriod,
@@ -396,6 +401,8 @@ public class EntityAI implements Listener {
 		}
 	}
 
+	// The task runs on the main thread. On regionized servers, the entities are processed by separate
+	// tasks for the regions in which they are located.
 	private class TickTask implements Runnable {
 
 		private final RateLimiter aiActivationLimiter = new RateLimiter(AI_ACTIVATION_TICK_RATE);
@@ -426,7 +433,11 @@ public class EntityAI implements Listener {
 			}
 
 			// Process entities:
-			processEntities();
+			if (RegionThreading.isRegionized()) {
+				processEntitiesInRegions();
+			} else {
+				processEntities();
+			}
 
 			// Stop timings:
 			totalTimings.stop();
@@ -494,7 +505,7 @@ public class EntityAI implements Listener {
 
 	private void activateNearbyChunksDelayed(Player player) {
 		if (!player.isOnline()) return; // Player is no longer online
-		Bukkit.getScheduler().runTask(plugin, new ActivateNearbyChunksDelayedTask(player));
+		SchedulerUtils.runTaskOrOmit(plugin, new ActivateNearbyChunksDelayedTask(player));
 	}
 
 	private class ActivateNearbyChunksDelayedTask implements Runnable {
@@ -573,6 +584,50 @@ public class EntityAI implements Listener {
 		chunks.values().forEach(this::processEntities);
 	}
 
+	private void processEntitiesInRegions() {
+		activeAIEntityCount = 0;
+		activeGravityEntityCount = 0;
+
+		chunks.values().forEach(chunkData -> {
+			// Skip if the region's thread did not yet process the previous task:
+			if (chunkData.regionTaskPending) return;
+			if (!chunkData.activeGravity && !chunkData.activeAI) return;
+
+			ChunkCoords chunkCoords = chunkData.chunkCoords;
+			World world = chunkCoords.getWorld();
+			if (world == null || !chunkCoords.isChunkLoaded()) return;
+
+			var task = RegionThreading.runAtChunk(
+					plugin,
+					world,
+					chunkCoords.getChunkX(),
+					chunkCoords.getChunkZ(),
+					() -> this.processEntitiesInRegion(chunkData),
+					1L
+			);
+			chunkData.regionTaskPending = (task != null);
+		});
+	}
+
+	private void processEntitiesInRegion(ChunkData chunkData) {
+		chunkData.regionTaskPending = false;
+		// Skip if the shop objects have been removed in the meantime:
+		if (chunks.get(chunkData.chunkCoords) != chunkData) return;
+
+		currentlyRunning = true;
+		totalTimings.start();
+		gravityTimings.startPaused();
+		aiTimings.startPaused();
+		try {
+			this.processEntities(chunkData);
+		} finally {
+			totalTimings.stop();
+			gravityTimings.stop();
+			aiTimings.stop();
+			currentlyRunning = false;
+		}
+	}
+
 	private void processEntities(ChunkData chunkData) {
 		assert chunkData != null;
 		if (!chunkData.activeGravity && !chunkData.activeAI) {
@@ -604,6 +659,10 @@ public class EntityAI implements Listener {
 			// it here.
 			return;
 		}
+
+		// The entity might have been moved into another region. The shop object respawns the entity
+		// once it recognizes this.
+		if (!RegionThreading.isOwned(entity)) return;
 
 		ChunkData chunkData = entityData.chunkData;
 

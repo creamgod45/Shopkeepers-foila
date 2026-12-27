@@ -6,7 +6,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -17,6 +16,7 @@ import org.bukkit.plugin.Plugin;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.java.Box;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
@@ -77,7 +77,7 @@ public abstract class InputManager<@NonNull T> {
 	}
 
 	public void onEnable() {
-		Bukkit.getPluginManager().registerEvents(playerQuitListener, plugin);
+		EventUtils.registerEvents(playerQuitListener, plugin);
 	}
 
 	public void onDisable() {

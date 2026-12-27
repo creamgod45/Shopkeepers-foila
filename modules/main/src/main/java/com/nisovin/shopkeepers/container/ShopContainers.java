@@ -6,6 +6,10 @@ import org.bukkit.block.BlockState;
 import org.bukkit.block.Container;
 import org.bukkit.inventory.Inventory;
 
+import com.nisovin.shopkeepers.api.shopkeeper.container.ShopContainer;
+import com.nisovin.shopkeepers.api.shopkeeper.player.PlayerShopkeeper;
+
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.inventory.ItemUtils;
 import de.blablubbabc.commons.util.java.Validate;
 
@@ -28,6 +32,39 @@ public class ShopContainers {
 		return ItemUtils.isChest(material)
 				|| material == Material.BARREL
 				|| ItemUtils.isShulkerBox(material);
+	}
+
+	/**
+	 * Checks if the given container can be accessed from the current thread.
+	 * <p>
+	 * This always returns <code>true</code> if the server is not
+	 * {@link RegionThreading#isRegionized() regionized}. Otherwise, this returns <code>false</code>
+	 * if the container is located in another region, in which case we don't know whether the
+	 * container is still valid.
+	 * 
+	 * @param container
+	 *            the container, not <code>null</code>
+	 * @return <code>true</code> if the container can be accessed from the current thread
+	 */
+	public static boolean isAccessible(ShopContainer container) {
+		if (!RegionThreading.isRegionized()) return true;
+
+		Block block = container.getBlock();
+		return block == null || RegionThreading.isOwned(block);
+	}
+
+	/**
+	 * Checks if all containers of the given shopkeeper can be accessed from the current thread.
+	 * 
+	 * @param shopkeeper
+	 *            the shopkeeper, not <code>null</code>
+	 * @return <code>true</code> if all containers can be accessed from the current thread
+	 * @see #isAccessible(ShopContainer)
+	 */
+	public static boolean areAllAccessible(PlayerShopkeeper shopkeeper) {
+		if (!RegionThreading.isRegionized()) return true;
+
+		return shopkeeper.getContainers().stream().allMatch(ShopContainers::isAccessible);
 	}
 
 	/**

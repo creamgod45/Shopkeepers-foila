@@ -29,6 +29,7 @@ import de.blablubbabc.commons.data.serialization.java.NumberSerializers;
 import de.blablubbabc.commons.data.serialization.java.StringSerializers;
 import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.util.bukkit.BlockLocation;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
 
@@ -84,6 +85,7 @@ public final class SKShopContainer implements ShopContainer {
 	public @Nullable Inventory getInventory() {
 		Block block = this.getBlock();
 		if (block == null) return null;
+		if (!RegionThreading.isOwned(block)) return null; // Not accessible currently
 		if (!ShopContainers.isSupportedContainer(block.getType())) return null;
 
 		return ShopContainers.getInventory(block); // Not null

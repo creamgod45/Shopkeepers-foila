@@ -88,6 +88,7 @@ import de.blablubbabc.commons.ui.UISessionManager;
 import de.blablubbabc.commons.util.bukkit.BlockLocation;
 import de.blablubbabc.commons.util.bukkit.LocationUtils;
 import de.blablubbabc.commons.util.bukkit.PermissionUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.inventory.InventoryUtils;
 import de.blablubbabc.commons.util.inventory.ItemUtils;
 import de.blablubbabc.commons.util.inventory.UnmodifiableItemStack;
@@ -411,27 +412,36 @@ public abstract class AbstractPlayerShopkeeper
 		if (Settings.deletingPlayerShopReturnsCreationItem
 				&& player != null
 				&& this.hasAccessLevel(player, DefaultPlayerShopAccessLevels.FULL())) {
-			ItemStack shopCreationItem = ShopCreationItem.create();
-			Map<Integer, ItemStack> remaining = player.getInventory().addItem(shopCreationItem);
-			if (!remaining.isEmpty()) {
-				// Inventory is full, drop the item instead:
-				Location playerLocation = player.getEyeLocation();
-				Location shopLocation = this.getShopObject().getLocation(); // Null if not spawned
-				// If within a certain range, drop the item at the shop's location, else drop at
-				// player's location:
-				Location dropLocation;
-				if (shopLocation != null
-						&& LocationUtils.getDistanceSquared(shopLocation, playerLocation) <= 100) {
-					dropLocation = shopLocation;
-				} else {
-					dropLocation = playerLocation;
-				}
-				World world = Unsafe.assertNonNull(dropLocation.getWorld());
-				world.dropItem(dropLocation, shopCreationItem);
-			}
+			Location shopLocation = this.getShopObject().getLocation(); // Null if not spawned
+			RegionThreading.executeForEntity(
+					SKShopkeepersPlugin.getInstance(),
+					player,
+					() -> returnShopCreationItem(player, shopLocation)
+			);
 		}
 
 		super.delete(player);
+	}
+
+	private static void returnShopCreationItem(Player player, @Nullable Location shopLocation) {
+		ItemStack shopCreationItem = ShopCreationItem.create();
+		Map<Integer, ItemStack> remaining = player.getInventory().addItem(shopCreationItem);
+		if (!remaining.isEmpty()) {
+			// Inventory is full, drop the item instead:
+			Location playerLocation = player.getEyeLocation();
+			// If within a certain range, drop the item at the shop's location, else drop at
+			// player's location:
+			Location dropLocation;
+			if (shopLocation != null
+					&& RegionThreading.isOwned(shopLocation)
+					&& LocationUtils.getDistanceSquared(shopLocation, playerLocation) <= 100) {
+				dropLocation = shopLocation;
+			} else {
+				dropLocation = playerLocation;
+			}
+			World world = Unsafe.assertNonNull(dropLocation.getWorld());
+			world.dropItem(dropLocation, shopCreationItem);
+		}
 	}
 
 	@Override
@@ -1609,6 +1619,17 @@ public abstract class AbstractPlayerShopkeeper
 	public boolean closeView(Player player) {
 		if (super.closeView(player)) {
 			return true;
+		}
+
+		if (!RegionThreading.isOwned(player)) {
+			// We can only check the player's inventory view once we are on the player's thread:
+			RegionThreading.runForEntity(
+					SKShopkeepersPlugin.getInstance(),
+					player,
+					() -> this.closeView(player),
+					1L
+			);
+			return false;
 		}
 
 		// Close any views for the shop containers:

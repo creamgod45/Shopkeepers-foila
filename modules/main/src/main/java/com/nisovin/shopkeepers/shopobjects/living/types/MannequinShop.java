@@ -37,7 +37,7 @@ import de.blablubbabc.commons.input.InputRequest;
 import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.text.util.TextHelpers;
 import de.blablubbabc.commons.util.bukkit.EntityUtils;
-import de.blablubbabc.commons.util.bukkit.SchedulerUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.inventory.ItemUtils;
 import de.blablubbabc.commons.util.java.ConversionUtils;
 import de.blablubbabc.commons.util.java.EnumUtils;
@@ -128,7 +128,7 @@ public class MannequinShop extends SKLivingShopObject<LivingEntity> {
 	// DESCRIPTION
 
 	private void applyDescription() {
-		LivingEntity entity = this.getEntity();
+		LivingEntity entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		Compat.getProvider().setMannequinHideDescription(entity, true);
@@ -153,7 +153,7 @@ public class MannequinShop extends SKLivingShopObject<LivingEntity> {
 	}
 
 	private void applyMainHand() {
-		LivingEntity entity = this.getEntity();
+		LivingEntity entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		Compat.getProvider().setMannequinMainHand(entity, this.getMainHand());
@@ -207,7 +207,7 @@ public class MannequinShop extends SKLivingShopObject<LivingEntity> {
 	}
 
 	private void applyPose() {
-		LivingEntity entity = this.getEntity();
+		LivingEntity entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		Compat.getProvider().setMannequinPose(entity, this.getPose());
@@ -250,7 +250,7 @@ public class MannequinShop extends SKLivingShopObject<LivingEntity> {
 	}
 
 	private void applyProfile() {
-		LivingEntity entity = this.getEntity();
+		LivingEntity entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		Compat.getProvider().setMannequinProfile(entity, this.getProfile());
@@ -333,9 +333,9 @@ public class MannequinShop extends SKLivingShopObject<LivingEntity> {
 				return;
 			}
 
-			SchedulerUtils.runOnMainThreadOrOmit(plugin, () -> {
+			RegionThreading.runForEntity(plugin, player, () -> {
 				this.updateProfile(player, preparedInput, updatedProfile);
-			});
+			}, 0L);
 		});
 	}
 

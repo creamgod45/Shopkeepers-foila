@@ -24,6 +24,7 @@ import de.blablubbabc.commons.ui.UIState;
 import de.blablubbabc.commons.ui.View;
 import de.blablubbabc.commons.util.bukkit.MerchantUtils;
 import de.blablubbabc.commons.util.bukkit.PermissionUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
 
@@ -69,7 +70,11 @@ public final class VillagerEditorViewProvider extends AbstractEditorViewProvider
 			// Stop any current trading with the villager:
 			HumanEntity trader = villager.getTrader();
 			if (trader != null) {
-				trader.closeInventory();
+				RegionThreading.executeForEntity(
+						ShopkeepersPlugin.getInstance(),
+						trader,
+						trader::closeInventory
+				);
 				// TODO Send a message to the player explaining that the villager's trades have
 				// changed?
 			}

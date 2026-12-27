@@ -62,7 +62,9 @@ public final class BlockShopObjectIds {
 
 	// Note: We do not need to reset the shared block location after use. Its attributes are
 	// overwritten with subsequent use, and it does not hold on to any costly resources.
-	private static final MutableBlockLocation sharedBlockLocation = new MutableBlockLocation();
+	// Separate per thread: On regionized servers, the lookups are done by different threads.
+	private static final ThreadLocal<MutableBlockLocation> sharedBlockLocation
+			= ThreadLocal.withInitial(MutableBlockLocation::new);
 
 	/**
 	 * Gets the object id for the given {@link Block}.
@@ -105,8 +107,9 @@ public final class BlockShopObjectIds {
 	 */
 	public static Object getSharedObjectId(String worldName, int blockX, int blockY, int blockZ) {
 		Validate.notEmpty(worldName, "worldName is null or empty");
-		sharedBlockLocation.set(worldName, blockX, blockY, blockZ);
-		return sharedBlockLocation;
+		MutableBlockLocation blockLocation = sharedBlockLocation.get();
+		blockLocation.set(worldName, blockX, blockY, blockZ);
+		return blockLocation;
 	}
 
 	private BlockShopObjectIds() {

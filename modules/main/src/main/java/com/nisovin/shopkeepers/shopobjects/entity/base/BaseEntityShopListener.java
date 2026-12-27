@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
@@ -48,6 +47,7 @@ import com.nisovin.shopkeepers.shopkeeper.registry.SKShopkeeperRegistry;
 import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.util.bukkit.EntityUtils;
 import de.blablubbabc.commons.util.bukkit.EventUtils;
+import de.blablubbabc.commons.util.bukkit.Unguarded;
 import de.blablubbabc.commons.util.interaction.InteractionUtils;
 import de.blablubbabc.commons.util.interaction.TestPlayerInteractEntityEvent;
 
@@ -96,7 +96,7 @@ class BaseEntityShopListener implements Listener {
 	}
 
 	void onEnable() {
-		Bukkit.getPluginManager().registerEvents(this, plugin);
+		EventUtils.registerEvents(this, plugin);
 		// Ensure that our interact event handlers are always executed first, even after plugin
 		// reloads:
 		// In order to not change the order among the already registered event handlers of our own
@@ -290,7 +290,11 @@ class BaseEntityShopListener implements Listener {
 	// We handle the events anyway, just in case, to better handle cases of other plugins
 	// interfering or account for unexpected future changes in Minecraft.
 
+	// These events can be called frequently: They are not guarded, because the lookup of shopkeeper
+	// entities is thread-safe.
+
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityTarget(EntityTargetEvent event) {
 		Entity entity = event.getEntity();
 		@Nullable Entity target = event.getTarget();
@@ -304,6 +308,7 @@ class BaseEntityShopListener implements Listener {
 	// about other aspects, such as being targeted by other mobs, creeper charging, enderman
 	// teleporting, etc.? Waiting for further clarification of actual usecases.
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityDamage(EntityDamageEvent event) {
 		// Block damaging of shopkeepers:
 		Entity entity = event.getEntity();
@@ -328,6 +333,7 @@ class BaseEntityShopListener implements Listener {
 	}
 
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityEnterVehicle(VehicleEnterEvent event) {
 		Entity entity = event.getEntered();
 		if (shopkeeperRegistry.isShopkeeper(entity)) {
@@ -342,6 +348,7 @@ class BaseEntityShopListener implements Listener {
 	// registered as a shopkeeper object). We handle this case separately by disabling the spawn
 	// data randomization during spawning.
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityMount(EntityMountEvent event) {
 		Entity entity = event.getEntity();
 		if (shopkeeperRegistry.isShopkeeper(entity)) {
@@ -352,6 +359,7 @@ class BaseEntityShopListener implements Listener {
 	// Example: Creepers.
 
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onExplodePrime(ExplosionPrimeEvent event) {
 		if (shopkeeperRegistry.isShopkeeper(event.getEntity())) {
 			event.setCancelled(true);
@@ -359,6 +367,7 @@ class BaseEntityShopListener implements Listener {
 	}
 
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onExplode(EntityExplodeEvent event) {
 		if (shopkeeperRegistry.isShopkeeper(event.getEntity())) {
 			event.setCancelled(true);
@@ -368,6 +377,7 @@ class BaseEntityShopListener implements Listener {
 
 	// Example: Enderman.
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityChangeBlock(EntityChangeBlockEvent event) {
 		if (shopkeeperRegistry.isShopkeeper(event.getEntity())) {
 			event.setCancelled(true);
@@ -379,6 +389,7 @@ class BaseEntityShopListener implements Listener {
 	// try to move the shopkeeper entity. We workaround this issue by forcefully uncanceling the
 	// teleport event again later in the event handling for all our own plugin triggered teleports.
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityTeleport(EntityTeleportEvent event) {
 		if (shopkeeperRegistry.isShopkeeper(event.getEntity())) {
 			event.setCancelled(true);
@@ -386,6 +397,7 @@ class BaseEntityShopListener implements Listener {
 	}
 
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityPortalTeleport(EntityPortalEvent event) {
 		if (shopkeeperRegistry.isShopkeeper(event.getEntity())) {
 			event.setCancelled(true);
@@ -395,6 +407,7 @@ class BaseEntityShopListener implements Listener {
 	// Handles all kinds of events, such as for example villagers struck by lightning turning into
 	// witches.
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityTransform(EntityTransformEvent event) {
 		if (shopkeeperRegistry.isShopkeeper(event.getEntity())) {
 			event.setCancelled(true);
@@ -403,6 +416,7 @@ class BaseEntityShopListener implements Listener {
 
 	// Example: Blazes or skeletons.
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityLaunchProjectile(ProjectileLaunchEvent event) {
 		ProjectileSource source = event.getEntity().getShooter();
 		if (!(source instanceof Entity)) return;
@@ -413,6 +427,7 @@ class BaseEntityShopListener implements Listener {
 
 	// Example: Snowmans.
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityBlockForm(EntityBlockFormEvent event) {
 		if (shopkeeperRegistry.isShopkeeper(event.getEntity())) {
 			event.setCancelled(true);
@@ -421,6 +436,7 @@ class BaseEntityShopListener implements Listener {
 
 	// Example: Chicken laying eggs.
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityDropItem(EntityDropItemEvent event) {
 		if (shopkeeperRegistry.isShopkeeper(event.getEntity())) {
 			event.setCancelled(true);
@@ -433,6 +449,7 @@ class BaseEntityShopListener implements Listener {
 	// Prevent any item and experience drops in this case, e.g. of their equipment or loot.
 	// Example: Without this, fox shopkeepers would always drop the item in their mouth on death.
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityDeath(EntityDeathEvent event) {
 		if (shopkeeperRegistry.isShopkeeper(event.getEntity())) {
 			event.getDrops().clear();
@@ -442,6 +459,7 @@ class BaseEntityShopListener implements Listener {
 
 	// Prevent shopkeeper entities from getting set on fire (e.g. monsters in daylight).
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onEntityCombustEvent(EntityCombustEvent event) {
 		// If the entity is standing in lava, fire, etc., we ignore the event.
 		if (event instanceof EntityCombustByBlockEvent) return;
@@ -455,6 +473,7 @@ class BaseEntityShopListener implements Listener {
 	// TODO Called repeatedly once per tick! Issue?
 	// Example: End crystal when placed in the end during a dragon fight.
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onBlockIgnited(BlockIgniteEvent event) {
 		var entity = event.getIgnitingEntity();
 		if (entity != null && shopkeeperRegistry.isShopkeeper(entity)) {
@@ -463,6 +482,7 @@ class BaseEntityShopListener implements Listener {
 	}
 
 	@EventHandler()
+	@Unguarded
 	void onBlockShearEntity(BlockShearEntityEvent event) {
 		if (shopkeeperRegistry.isShopkeeper(event.getEntity())) {
 			event.setCancelled(true);

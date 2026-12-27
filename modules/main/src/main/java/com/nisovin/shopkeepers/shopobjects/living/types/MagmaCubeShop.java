@@ -119,7 +119,7 @@ public class MagmaCubeShop extends SKLivingShopObject<MagmaCube> {
 	}
 
 	private void applySize() {
-		MagmaCube entity = this.getEntity();
+		MagmaCube entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		// Note: Minecraft will also adjust some of the magma cube's attributes, but these should

@@ -1,8 +1,8 @@
 package com.nisovin.shopkeepers.shopkeeper.registry;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -24,7 +24,9 @@ public class ShopObjectRegistry {
 	// has been activated.
 	// Since some types of shop objects may handle their spawning themselves, shop objects might
 	// already be spawned before their chunk is activated.
-	private final Map<Object, AbstractShopkeeper> shopkeepersByObjectId = new HashMap<>();
+	// Concurrent: On regionized servers, frequently called event handlers look up shopkeepers without
+	// acquiring the plugin lock.
+	private final Map<Object, AbstractShopkeeper> shopkeepersByObjectId = new ConcurrentHashMap<>();
 
 	ShopObjectRegistry() {
 	}

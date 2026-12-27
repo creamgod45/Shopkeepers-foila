@@ -30,6 +30,7 @@ import com.nisovin.shopkeepers.shopkeeper.AbstractShopkeeper;
 import com.nisovin.shopkeepers.shopkeeper.registry.SKShopkeeperRegistry;
 
 import de.blablubbabc.commons.logging.Log;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
 
 /**
@@ -46,7 +47,7 @@ class LivingEntityShopListener implements Listener {
 	}
 
 	void onEnable() {
-		Bukkit.getPluginManager().registerEvents(this, plugin);
+		EventUtils.registerEvents(this, plugin);
 	}
 
 	void onDisable() {

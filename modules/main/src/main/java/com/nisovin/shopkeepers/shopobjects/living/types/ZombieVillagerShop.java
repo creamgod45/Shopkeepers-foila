@@ -92,7 +92,7 @@ public class ZombieVillagerShop extends ZombieShop<ZombieVillager> {
 	}
 
 	private void applyProfession() {
-		ZombieVillager entity = this.getEntity();
+		ZombieVillager entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setVillagerProfession(this.getProfession());

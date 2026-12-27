@@ -12,6 +12,7 @@ import org.bukkit.plugin.EventExecutor;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
 import de.blablubbabc.commons.bootstrap.BlaCommons;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
 
@@ -56,7 +57,7 @@ public class EventDebugListener<E extends Event> implements Listener {
 					eventClass,
 					this,
 					priority,
-					executor,
+					EventUtils.guardedExecutor(executor),
 					BlaCommons.getPlugin(),
 					false
 			);

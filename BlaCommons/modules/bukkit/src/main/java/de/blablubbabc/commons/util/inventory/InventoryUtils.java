@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 
-import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
 import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.HumanEntity;
@@ -21,6 +20,8 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import de.blablubbabc.commons.annotations.ReadOnly;
 import de.blablubbabc.commons.annotations.ReadWrite;
 import de.blablubbabc.commons.bootstrap.BlaCommons;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
+import de.blablubbabc.commons.util.bukkit.SchedulerUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
 
@@ -882,34 +883,34 @@ public final class InventoryUtils {
 
 	public static void updateInventoryLater(Player player) {
 		Validate.notNull(player, "player is null");
-		Bukkit.getScheduler().runTask(BlaCommons.getPlugin(), player::updateInventory);
+		RegionThreading.runForEntity(BlaCommons.getPlugin(), player, player::updateInventory, 0L);
 	}
 
 	// Only closes the player's open inventory view if it is still the specified view after the
 	// delay:
 	public static void closeInventoryDelayed(InventoryView inventoryView) {
 		Validate.notNull(inventoryView, "inventoryView is null");
-		Bukkit.getScheduler().runTask(BlaCommons.getPlugin(), () -> {
+		RegionThreading.runForEntity(BlaCommons.getPlugin(), inventoryView.getPlayer(), () -> {
 			InventoryView openInventoryView = inventoryView.getPlayer().getOpenInventory();
 			if (inventoryView == openInventoryView) {
 				inventoryView.close(); // Same as player.closeInventory()
 			}
-		});
+		}, 0L);
 	}
 
 	public static void closeInventoryDelayed(Player player) {
-		// Cast to Runnable to resolve ambiguity error when compiling against Paper-API:
-		Bukkit.getScheduler().runTask(BlaCommons.getPlugin(), (Runnable) player::closeInventory);
+		RegionThreading.runForEntity(BlaCommons.getPlugin(), player, player::closeInventory, 0L);
 	}
 
 	// This can for example be used during the handling of inventory interaction events.
+	// On regionized servers, this can only be used for inventories that are not part of the world.
 	public static void setItemDelayed(
 			Inventory inventory,
 			int slot,
 			@ReadOnly @Nullable ItemStack itemStack
 	) {
 		Validate.notNull(inventory, "inventory is null");
-		Bukkit.getScheduler().runTask(BlaCommons.getPlugin(), () -> {
+		SchedulerUtils.runTaskOrOmit(BlaCommons.getPlugin(), () -> {
 			inventory.setItem(slot, itemStack); // This copies the item internally
 		});
 	}

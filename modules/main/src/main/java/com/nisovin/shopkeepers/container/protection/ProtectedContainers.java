@@ -2,11 +2,10 @@ package com.nisovin.shopkeepers.container.protection;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
-import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
@@ -22,8 +21,10 @@ import com.nisovin.shopkeepers.shopkeeper.player.AbstractPlayerShopkeeper;
 
 import de.blablubbabc.commons.util.bukkit.BlockLocation;
 import de.blablubbabc.commons.util.bukkit.BlockUtils;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.bukkit.MutableBlockLocation;
 import de.blablubbabc.commons.util.bukkit.PermissionUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
 
@@ -70,12 +71,17 @@ import de.blablubbabc.commons.util.java.Validate;
 public class ProtectedContainers {
 
 	// Does not need to be reset after every use.
-	private static final MutableBlockLocation sharedBlockLocation = new MutableBlockLocation();
+	// Separate per thread: On regionized servers, the lookups are done by different threads.
+	private static final ThreadLocal<MutableBlockLocation> sharedBlockLocation
+			= ThreadLocal.withInitial(MutableBlockLocation::new);
 
 	private final SKShopkeepersPlugin plugin;
 	private final ContainerProtectionListener containerProtectionListener = new ContainerProtectionListener(Unsafe.initialized(this));
 	private final InventoryMoveItemListener inventoryMoveItemListener = new InventoryMoveItemListener(Unsafe.initialized(this));
-	private final Map<BlockLocation, List<AbstractPlayerShopkeeper>> protectedContainers = new HashMap<>();
+	// Concurrent: On regionized servers, frequently called event handlers check if a container is
+	// protected without acquiring the plugin lock. However, the lock is required to access the lists
+	// of shopkeepers. These are never empty.
+	private final Map<BlockLocation, List<AbstractPlayerShopkeeper>> protectedContainers = new ConcurrentHashMap<>();
 
 	public ProtectedContainers(SKShopkeepersPlugin plugin) {
 		this.plugin = plugin;
@@ -83,9 +89,9 @@ public class ProtectedContainers {
 
 	public void enable() {
 		if (Settings.protectContainers) {
-			Bukkit.getPluginManager().registerEvents(containerProtectionListener, plugin);
+			EventUtils.registerEvents(containerProtectionListener, plugin);
 			if (Settings.preventItemMovement) {
-				Bukkit.getPluginManager().registerEvents(inventoryMoveItemListener, plugin);
+				EventUtils.registerEvents(inventoryMoveItemListener, plugin);
 			}
 		}
 	}
@@ -100,8 +106,9 @@ public class ProtectedContainers {
 	// Protected containers:
 
 	private BlockLocation getSharedKey(String worldName, int x, int y, int z) {
-		sharedBlockLocation.set(worldName, x, y, z);
-		return sharedBlockLocation;
+		MutableBlockLocation blockLocation = sharedBlockLocation.get();
+		blockLocation.set(worldName, x, y, z);
+		return blockLocation;
 	}
 
 	public void addContainer(BlockLocation location, AbstractPlayerShopkeeper shopkeeper) {
@@ -257,12 +264,14 @@ public class ProtectedContainers {
 		Validate.notNull(containerBlock, "containerBlock is null!");
 		Validate.notNull(check, "check is null");
 
-		this.getShopkeepersUsingContainer(containerBlock, tempResultsList);
-		ContainerProtectionResult result = this.checkProtection(tempResultsList, player, check);
+		return RegionThreading.call(() -> {
+			this.getShopkeepersUsingContainer(containerBlock, tempResultsList);
+			ContainerProtectionResult result = this.checkProtection(tempResultsList, player, check);
 
-		// Cleanup temporary results list:
-		tempResultsList.clear();
-		return result;
+			// Cleanup temporary results list:
+			tempResultsList.clear();
+			return result;
+		});
 	}
 
 	// shopkeepers: The shopkeepers that use the container.
@@ -325,7 +334,22 @@ public class ProtectedContainers {
 	 * @return <code>true</code> if the block is a protected container
 	 */
 	public boolean isProtectedContainer(Block block) {
-		return !this.checkContainerProtection(block, null).isAllowed();
+		// This is called frequently and therefore avoids the plugin lock.
+		Validate.notNull(block, "block is null");
+		if (!ShopContainers.isSupportedContainer(block.getType())) return false;
+		if (this.isDirectlyProtected(block)) return true;
+
+		@Nullable Block connectedChest = BlockUtils.getConnectedChestBlock(block);
+		return connectedChest != null && this.isDirectlyProtected(connectedChest);
+	}
+
+	private boolean isDirectlyProtected(Block block) {
+		return protectedContainers.containsKey(this.getSharedKey(
+				block.getWorld().getName(),
+				block.getX(),
+				block.getY(),
+				block.getZ()
+		));
 	}
 
 	/**

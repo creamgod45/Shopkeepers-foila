@@ -104,7 +104,7 @@ public class CatShop extends SittableShop<Cat> {
 	}
 
 	private void applyCatType() {
-		Cat entity = this.getEntity();
+		Cat entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setCatType(this.getCatType());
@@ -173,7 +173,7 @@ public class CatShop extends SittableShop<Cat> {
 	}
 
 	private void applyCollarColor() {
-		Cat entity = this.getEntity();
+		Cat entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		DyeColor collarColor = this.getCollarColor();

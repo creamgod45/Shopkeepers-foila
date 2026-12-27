@@ -5,6 +5,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 
 import com.nisovin.shopkeepers.api.ShopkeepersPlugin;
 import com.nisovin.shopkeepers.config.Settings;
+import com.nisovin.shopkeepers.container.ShopContainers;
 import com.nisovin.shopkeepers.lang.Messages;
 import com.nisovin.shopkeepers.ui.trading.TradingViewProvider;
 
@@ -27,6 +28,16 @@ public abstract class PlayerShopTradingViewProvider extends TradingViewProvider 
 
 	@Override
 	public boolean canOpen(Player player, boolean silent) {
+		// On regionized servers, players can only trade if they are located in the same region as
+		// the shop's containers:
+		if (!ShopContainers.areAllAccessible(this.getShopkeeper())) {
+			if (!silent) {
+				this.debugNotOpeningUI(player, "Shop containers are located in another region.");
+				TextHelpers.sendMessage(player, Messages.shopContainerNotAccessible);
+			}
+			return false;
+		}
+
 		if (!super.canOpen(player, silent)) return false;
 
 		var shopkeeper = this.getShopkeeper();

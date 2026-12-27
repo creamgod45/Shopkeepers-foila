@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
@@ -20,6 +19,7 @@ import com.nisovin.shopkeepers.lang.Messages;
 
 import de.blablubbabc.commons.text.util.TextHelpers;
 import de.blablubbabc.commons.util.bukkit.BlockLocation;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.bukkit.MutableBlockLocation;
 import de.blablubbabc.commons.util.interaction.InteractionUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
@@ -52,7 +52,7 @@ public class ContainerSelection {
 	}
 
 	public void onEnable() {
-		Bukkit.getPluginManager().registerEvents(containersListener, plugin);
+		EventUtils.registerEvents(containersListener, plugin);
 	}
 
 	public void onDisable() {

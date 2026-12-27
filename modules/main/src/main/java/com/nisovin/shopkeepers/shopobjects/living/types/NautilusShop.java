@@ -118,7 +118,7 @@ public class NautilusShop extends SKLivingShopObject<Tameable> {
 	}
 
 	private void applySaddle() {
-		Tameable entity = this.getEntity();
+		Tameable entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		var saddleItem = this.hasSaddle() ? new ItemStack(Material.SADDLE) : null;
@@ -174,7 +174,7 @@ public class NautilusShop extends SKLivingShopObject<Tameable> {
 	}
 
 	private void applyArmor() {
-		LivingEntity entity = this.getEntity();
+		LivingEntity entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		// The armor uses the body equipment slot. If a non-empty equipment item is set, e.g. via

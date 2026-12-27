@@ -17,6 +17,7 @@ import com.nisovin.shopkeepers.dependencies.citizens.CitizensUtils;
 import com.nisovin.shopkeepers.shopkeeper.player.AbstractPlayerShopkeeper;
 
 import de.blablubbabc.commons.logging.Log;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.bukkit.TextUtils;
 import de.blablubbabc.commons.util.java.Trilean;
 import de.blablubbabc.commons.util.java.Unsafe;
@@ -32,7 +33,7 @@ public class ShopMemberNameUpdates implements Listener {
 	}
 
 	public void onEnable() {
-		Bukkit.getPluginManager().registerEvents(this, plugin);
+		EventUtils.registerEvents(this, plugin);
 
 		// Update the owner and member information for all players that are already online:
 		for (Player player : Bukkit.getOnlinePlayers()) {

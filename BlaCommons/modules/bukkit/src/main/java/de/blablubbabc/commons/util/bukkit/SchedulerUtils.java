@@ -7,7 +7,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
 import org.bukkit.Bukkit;
-import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 import org.bukkit.scheduler.BukkitTask;
@@ -87,6 +86,10 @@ public final class SchedulerUtils {
 
 	public static int getActiveAsyncTasks(Plugin plugin) {
 		Validate.notNull(plugin, "plugin is null");
+		if (RegionThreading.isRegionized()) {
+			return RegionThreading.getActiveAsyncTasks();
+		}
+
 		int workers = 0;
 		for (BukkitWorker worker : Bukkit.getScheduler().getActiveWorkers()) {
 			if (worker.getOwner().equals(plugin)) {
@@ -103,11 +106,15 @@ public final class SchedulerUtils {
 
 	/**
 	 * Checks if the current thread is the server's main thread.
+	 * <p>
+	 * On {@link RegionThreading#isRegionized() regionized servers}, this checks if the current
+	 * thread is a tick thread that is holding the plugin lock. This does not imply that the thread
+	 * is allowed to access any particular entity, block, or chunk.
 	 * 
 	 * @return <code>true</code> if currently running on the main thread
 	 */
 	public static boolean isMainThread() {
-		return Bukkit.isPrimaryThread();
+		return Bukkit.isPrimaryThread() && RegionThreading.isLockHeld();
 	}
 
 	/**
@@ -116,6 +123,9 @@ public final class SchedulerUtils {
 	 * If the current thread is already the primary thread, the task will be run immediately.
 	 * Otherwise, it attempts to schedule the task to run on the server's primary thread. However,
 	 * if the plugin is disabled, the task won't be scheduled.
+	 * <p>
+	 * On {@link RegionThreading#isRegionized() regionized servers}, the task must not access any
+	 * entities, blocks, or chunks.
 	 * 
 	 * @param plugin
 	 *            the plugin to use for scheduling, not <code>null</code>
@@ -143,16 +153,7 @@ public final class SchedulerUtils {
 			Runnable task,
 			long delay
 	) {
-		validatePluginTask(plugin, task);
-		// Tasks can only be registered while enabled:
-		if (plugin.isEnabled()) {
-			try {
-				return Bukkit.getScheduler().runTaskLater(plugin, task, delay);
-			} catch (IllegalPluginAccessException e) {
-				// Couldn't register task: The plugin got disabled just now.
-			}
-		}
-		return null;
+		return RegionThreading.runGlobal(plugin, task, delay);
 	}
 
 	public static @Nullable BukkitTask runAsyncTaskOrOmit(Plugin plugin, Runnable task) {
@@ -164,16 +165,7 @@ public final class SchedulerUtils {
 			Runnable task,
 			long delay
 	) {
-		validatePluginTask(plugin, task);
-		// Tasks can only be registered while enabled:
-		if (plugin.isEnabled()) {
-			try {
-				return Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, task, delay);
-			} catch (IllegalPluginAccessException e) {
-				// Couldn't register task: The plugin got disabled just now.
-			}
-		}
-		return null;
+		return RegionThreading.runAsync(plugin, task, delay);
 	}
 
 	/**

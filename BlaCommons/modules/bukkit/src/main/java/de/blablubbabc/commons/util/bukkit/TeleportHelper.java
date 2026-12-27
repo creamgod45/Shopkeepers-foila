@@ -148,6 +148,9 @@ public final class TeleportHelper {
 					destinationY,
 					destinationZ
 			);
+			// On regionized servers, skip blocks that are located in another region:
+			if (!RegionThreading.isOwned(block)) continue;
+
 			var teleportLocation = this.getSafeTeleportLocation(block, entity, boundingBox);
 			if (teleportLocation != null) {
 				return teleportLocation;

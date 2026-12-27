@@ -40,6 +40,7 @@ import de.blablubbabc.commons.data.serialization.java.BooleanSerializers;
 import de.blablubbabc.commons.data.serialization.java.StringSerializers;
 import de.blablubbabc.commons.util.bukkit.BlockFaceUtils;
 import de.blablubbabc.commons.util.bukkit.LocationUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.java.Validate;
 
 /**
@@ -435,6 +436,12 @@ public abstract class AbstractShopObject implements ShopObject {
 	public final boolean respawn() {
 		if (!this.isSpawned()) return false;
 		this.despawn();
+		if (RegionThreading.isRegionized()) {
+			// The shop object might have to be spawned by another thread:
+			SKShopkeepersPlugin.getInstance().getShopkeeperRegistry().getShopkeeperSpawner()
+					.spawnShopkeeperImmediately(shopkeeper);
+			return this.isSpawned();
+		}
 		return this.spawn();
 	}
 

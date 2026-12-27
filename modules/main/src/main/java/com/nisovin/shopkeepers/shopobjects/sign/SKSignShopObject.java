@@ -39,6 +39,7 @@ import de.blablubbabc.commons.data.serialization.java.BooleanSerializers;
 import de.blablubbabc.commons.data.serialization.java.EnumSerializers;
 import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.util.bukkit.BlockFaceUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.SignUtils;
 import de.blablubbabc.commons.util.bukkit.TextUtils;
 import de.blablubbabc.commons.util.inventory.ItemUtils;
@@ -215,6 +216,7 @@ public class SKSignShopObject extends BaseBlockShopObject implements SignShopObj
 	public @Nullable Sign getSign() {
 		if (!this.isActive()) return null;
 		Block block = Unsafe.assertNonNull(this.getBlock());
+		if (!RegionThreading.isOwned(block)) return null;
 		assert this.isValidBlockType(block.getType());
 		return (Sign) block.getState();
 	}
@@ -245,6 +247,8 @@ public class SKSignShopObject extends BaseBlockShopObject implements SignShopObj
 
 	@Override
 	protected void updateBlock() {
+		if (!this.canUpdateBlock(this::updateBlock)) return;
+
 		Sign sign = this.getSign();
 		if (sign == null) return; // Not spawned or no longer a sign
 
@@ -331,6 +335,8 @@ public class SKSignShopObject extends BaseBlockShopObject implements SignShopObj
 	}
 
 	protected void applySignType() {
+		if (!this.canUpdateBlock(this::applySignType)) return;
+
 		Sign sign = this.getSign();
 		if (sign == null) return; // Not spawned or no longer a sign
 
@@ -393,6 +399,8 @@ public class SKSignShopObject extends BaseBlockShopObject implements SignShopObj
 	}
 
 	protected void applyGlowingText() {
+		if (!this.canUpdateBlock(this::applyGlowingText)) return;
+
 		Sign sign = this.getSign();
 		if (sign == null) return; // Not spawned or no longer a sign
 

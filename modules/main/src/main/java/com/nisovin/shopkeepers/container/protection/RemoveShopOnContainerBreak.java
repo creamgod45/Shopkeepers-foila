@@ -2,7 +2,6 @@ package com.nisovin.shopkeepers.container.protection;
 
 import java.util.List;
 
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.event.HandlerList;
@@ -17,6 +16,8 @@ import com.nisovin.shopkeepers.container.ShopContainers;
 import com.nisovin.shopkeepers.shopcreation.ShopCreationItem;
 
 import de.blablubbabc.commons.annotations.ReadOnly;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.java.Unsafe;
 
 public class RemoveShopOnContainerBreak {
@@ -38,7 +39,7 @@ public class RemoveShopOnContainerBreak {
 
 	public void onEnable() {
 		if (Settings.deleteShopkeeperOnBreakContainer) {
-			Bukkit.getPluginManager().registerEvents(removeShopOnContainerBreakListener, plugin);
+			EventUtils.registerEvents(removeShopOnContainerBreakListener, plugin);
 		}
 	}
 
@@ -197,7 +198,7 @@ public class RemoveShopOnContainerBreak {
 				continue;
 			}
 
-			if (ShopContainers.isSupportedContainer(containerBlock.getType())) {
+			if (this.isValidContainer(containerBlock)) {
 				// Keep the shop: It still has a valid container.
 				// Any broken containers remain in the shop's container list and are shown as
 				// "missing" in the editor.
@@ -241,12 +242,19 @@ public class RemoveShopOnContainerBreak {
 			if (containerBlock == null) continue;
 			if (excludedBlock != null && containerBlock.equals(excludedBlock)) continue;
 
-			if (ShopContainers.isSupportedContainer(containerBlock.getType())) {
+			if (this.isValidContainer(containerBlock)) {
 				return true;
 			}
 		}
 
 		return false;
+	}
+
+	private boolean isValidContainer(Block containerBlock) {
+		// On regionized servers, we cannot check containers that are located in another region: We
+		// assume that they are still valid, to never mistakenly delete a shop.
+		return !RegionThreading.isOwned(containerBlock)
+				|| ShopContainers.isSupportedContainer(containerBlock.getType());
 	}
 
 	// brokenBlock: (One of) the last broken block(s) that caused the shopkeeper to be deleted, or
@@ -259,7 +267,17 @@ public class RemoveShopOnContainerBreak {
 			if (dropLocation != null) {
 				ItemStack shopCreationItem = ShopCreationItem.create();
 				var world = Unsafe.assertNonNull(dropLocation.getWorld());
-				world.dropItemNaturally(dropLocation, shopCreationItem);
+				if (RegionThreading.isOwned(dropLocation)) {
+					world.dropItemNaturally(dropLocation, shopCreationItem);
+				} else {
+					RegionThreading.loadChunkAndRun(
+							SKShopkeepersPlugin.getInstance(),
+							world,
+							dropLocation.getBlockX() >> 4,
+							dropLocation.getBlockZ() >> 4,
+							() -> world.dropItemNaturally(dropLocation, shopCreationItem)
+					);
+				}
 			}
 		}
 

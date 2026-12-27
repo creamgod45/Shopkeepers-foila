@@ -1,6 +1,5 @@
 package com.nisovin.shopkeepers.debug.trades;
 
-import org.bukkit.Bukkit;
 import org.bukkit.Statistic;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
@@ -26,6 +25,7 @@ import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.ui.UISessionManager;
 import de.blablubbabc.commons.ui.View;
 import de.blablubbabc.commons.util.bukkit.EventUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.inventory.ItemUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
@@ -61,7 +61,7 @@ public class TradingCountListener implements Listener {
 	}
 
 	public void onEnable() {
-		Bukkit.getPluginManager().registerEvents(this, plugin);
+		EventUtils.registerEvents(this, plugin);
 
 		// Ensure that our statistic increment event handler is always executed first:
 		EventUtils.enforceExecuteFirst(
@@ -76,7 +76,12 @@ public class TradingCountListener implements Listener {
 		Log.debug("Listening for non-shopkeeper trades of player " + tradingPlayer.getName()
 				+ " ...");
 		this.tradingPlayer = tradingPlayer;
-		stopListeningTask = Bukkit.getScheduler().runTask(plugin, stopListeningAction);
+		stopListeningTask = RegionThreading.runForEntity(
+				plugin,
+				tradingPlayer,
+				stopListeningAction,
+				0L
+		);
 	}
 
 	private void stopListeningForTrades() {

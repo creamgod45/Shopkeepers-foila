@@ -88,7 +88,7 @@ public class MooshroomShop extends BabyableShop<MushroomCow> {
 	}
 
 	private void applyVariant() {
-		MushroomCow entity = this.getEntity();
+		MushroomCow entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setVariant(this.getVariant());

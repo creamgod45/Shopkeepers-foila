@@ -122,7 +122,7 @@ public class ShulkerShop extends SKLivingShopObject<Shulker> {
 	}
 
 	private void peekIfPlayerNearby() {
-		Shulker entity = this.getEntity();
+		Shulker entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		if (!Settings.shulkerPeekIfPlayerNearby) return;
@@ -168,7 +168,7 @@ public class ShulkerShop extends SKLivingShopObject<Shulker> {
 	}
 
 	private void applyColor() {
-		Shulker entity = this.getEntity();
+		Shulker entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		// TODO Bukkit's Shulker interface does not specify the nullness
@@ -227,7 +227,7 @@ public class ShulkerShop extends SKLivingShopObject<Shulker> {
 	}
 
 	private void applyAttachedFace() {
-		Shulker entity = this.getEntity();
+		Shulker entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		this.applyAttachedFace(entity);

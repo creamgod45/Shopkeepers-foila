@@ -85,7 +85,7 @@ public class ChestedHorseShop<E extends ChestedHorse> extends AbstractHorseShop<
 	}
 
 	private void applyCarryingChest() {
-		@Nullable E entity = this.getEntity();
+		@Nullable E entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setCarryingChest(this.isCarryingChest());

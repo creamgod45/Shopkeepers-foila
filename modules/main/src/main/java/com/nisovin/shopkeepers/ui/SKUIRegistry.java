@@ -16,6 +16,7 @@ import com.nisovin.shopkeepers.types.AbstractTypeRegistry;
 
 import de.blablubbabc.commons.ui.UISessionManager;
 import de.blablubbabc.commons.ui.View;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.java.Validate;
 
 public class SKUIRegistry extends AbstractTypeRegistry<com.nisovin.shopkeepers.api.ui.UIType>
@@ -65,13 +66,17 @@ public class SKUIRegistry extends AbstractTypeRegistry<com.nisovin.shopkeepers.a
 
 	@Override
 	public Collection<? extends SKUISession> getUISessions() {
-		return toUISessions(UISessionManager.getInstance().getUISessions());
+		return RegionThreading.call(
+				() -> toUISessions(UISessionManager.getInstance().getUISessions())
+		);
 	}
 
 	@Override
 	public Collection<? extends SKUISession> getUISessions(Shopkeeper shopkeeper) {
 		Validate.notNull(shopkeeper, "shopkeeper is null");
-		return toUISessions(UISessionManager.getInstance().getUISessionsForContext(shopkeeper));
+		return RegionThreading.call(() -> toUISessions(
+				UISessionManager.getInstance().getUISessionsForContext(shopkeeper)
+		));
 	}
 
 	@Override
@@ -82,9 +87,9 @@ public class SKUIRegistry extends AbstractTypeRegistry<com.nisovin.shopkeepers.a
 		Validate.notNull(shopkeeper, "shopkeeper is null");
 		Validate.notNull(uiType, "uiType is null");
 		var libUIType = SKUITypeUtils.toLib(uiType);
-		return toUISessions(
+		return RegionThreading.call(() -> toUISessions(
 				UISessionManager.getInstance().getUISessionsForContext(shopkeeper, libUIType)
-		);
+		));
 	}
 
 	@Override
@@ -93,28 +98,36 @@ public class SKUIRegistry extends AbstractTypeRegistry<com.nisovin.shopkeepers.a
 	) {
 		Validate.notNull(uiType, "uiType is null");
 		var libUIType = SKUITypeUtils.toLib(uiType);
-		return toUISessions(UISessionManager.getInstance().getUISessions(libUIType));
+		return RegionThreading.call(
+				() -> toUISessions(UISessionManager.getInstance().getUISessions(libUIType))
+		);
 	}
 
 	@Override
 	public @Nullable SKUISession getUISession(Player player) {
-		View view = UISessionManager.getInstance().getUISession(player);
-		return (view != null) ? this.getUISession(view) : null;
+		return RegionThreading.<@Nullable SKUISession>call(() -> {
+			View view = UISessionManager.getInstance().getUISession(player);
+			return (view != null) ? this.getUISession(view) : null;
+		});
 	}
 
 	@Override
 	public void abortUISessions() {
-		UISessionManager.getInstance().abortUISessions();
+		RegionThreading.run(UISessionManager.getInstance()::abortUISessions);
 	}
 
 	@Override
 	public void abortUISessions(Shopkeeper shopkeeper) {
-		UISessionManager.getInstance().abortUISessionsForContext(shopkeeper);
+		RegionThreading.run(
+				() -> UISessionManager.getInstance().abortUISessionsForContext(shopkeeper)
+		);
 	}
 
 	@Override
 	public void abortUISessionsDelayed(Shopkeeper shopkeeper) {
 		Validate.notNull(shopkeeper, "shopkeeper is null");
-		UISessionManager.getInstance().abortUISessionsForContextDelayed(shopkeeper);
+		RegionThreading.run(
+				() -> UISessionManager.getInstance().abortUISessionsForContextDelayed(shopkeeper)
+		);
 	}
 }

@@ -46,6 +46,7 @@ import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.text.util.TextHelpers;
 import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.bukkit.PermissionUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.TextUtils;
 import de.blablubbabc.commons.util.interaction.TestPlayerInteractEvent;
 import de.blablubbabc.commons.util.inventory.InventoryUtils;
@@ -87,7 +88,7 @@ class CreateListener implements Listener {
 
 	void onEnable() {
 		shopCreationItemSelectedMessageEnabled = !Messages.creationItemSelected.isPlainTextEmpty();
-		Bukkit.getPluginManager().registerEvents(this, plugin);
+		EventUtils.registerEvents(this, plugin);
 		// Ensure that our interact event handler is always executed first, even after plugin
 		// reloads:
 		// In order to not change the order among the already registered event handlers of our own
@@ -317,8 +318,10 @@ class CreateListener implements Listener {
 
 			Block selectedContainer = containerSelection.getSelectedContainer(player);
 			// Validate old selected container:
+			// On regionized servers, the container might be located in another region.
 			if (selectedContainer != null
-					&& !ShopContainers.isSupportedContainer(selectedContainer.getType())) {
+					&& (!RegionThreading.isOwned(selectedContainer)
+							|| !ShopContainers.isSupportedContainer(selectedContainer.getType()))) {
 				containerSelection.selectContainer(player, null);
 				selectedContainer = null;
 			}

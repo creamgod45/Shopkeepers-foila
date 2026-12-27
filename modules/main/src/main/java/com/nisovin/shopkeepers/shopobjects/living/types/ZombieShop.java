@@ -87,7 +87,7 @@ public class ZombieShop<E extends Zombie> extends SKLivingShopObject<E> {
 	}
 
 	private void applyBaby() {
-		@Nullable E entity = this.getEntity();
+		@Nullable E entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		if (this.isBaby()) {

@@ -20,6 +20,7 @@ import com.nisovin.shopkeepers.config.Settings.DerivedSettings;
 import com.nisovin.shopkeepers.shopkeeper.player.AbstractPlayerShopkeeper;
 
 import de.blablubbabc.commons.logging.Log;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.Ticks;
 import de.blablubbabc.commons.util.java.Validate;
 
@@ -53,7 +54,7 @@ class ShopExpirationCheckTask implements Runnable {
 	void start() {
 		this.stop(); // Stop the task if it is already running
 
-		task = Bukkit.getScheduler().runTaskTimer(plugin, this, INTERVAL_TICKS, INTERVAL_TICKS);
+		task = RegionThreading.runGlobalTimer(plugin, this, INTERVAL_TICKS, INTERVAL_TICKS);
 	}
 
 	void stop() {

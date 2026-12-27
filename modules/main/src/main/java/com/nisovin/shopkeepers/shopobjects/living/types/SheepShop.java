@@ -100,7 +100,7 @@ public class SheepShop extends BabyableShop<Sheep> {
 	}
 
 	private void applyColor() {
-		Sheep entity = this.getEntity();
+		Sheep entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setColor(this.getColor());
@@ -147,7 +147,7 @@ public class SheepShop extends BabyableShop<Sheep> {
 	}
 
 	private void applySheared() {
-		Sheep entity = this.getEntity();
+		Sheep entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setSheared(this.isSheared());

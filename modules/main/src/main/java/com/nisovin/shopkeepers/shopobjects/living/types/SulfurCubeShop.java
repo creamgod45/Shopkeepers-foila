@@ -122,7 +122,7 @@ public class SulfurCubeShop extends SKLivingShopObject<LivingEntity> {
 	}
 
 	private void applySize() {
-		LivingEntity entity = this.getEntity();
+		LivingEntity entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		int size = this.getSize();

@@ -26,6 +26,7 @@ import de.blablubbabc.commons.annotations.ReadOnly;
 import de.blablubbabc.commons.annotations.ReadWrite;
 import de.blablubbabc.commons.ui.UIState;
 import de.blablubbabc.commons.ui.ViewProvider;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.inventory.ChestLayout;
 import de.blablubbabc.commons.util.inventory.InventoryViewUtils;
 import de.blablubbabc.commons.util.inventory.ItemUtils;
@@ -195,7 +196,7 @@ public class EquipmentEditorView extends SKView {
 
 		if (rightClick) {
 			// Clear the equipment slot:
-			Bukkit.getScheduler().runTask(ShopkeepersPlugin.getInstance(), () -> {
+			this.runTaskForPlayer(() -> {
 				if (!this.isOpen() || this.abortIfContextInvalid()) return;
 
 				inventory.setItem(rawSlot, this.toEditorEquipmentItem(equipmentSlot, null));
@@ -208,7 +209,7 @@ public class EquipmentEditorView extends SKView {
 		if (leftClick && !ItemUtils.isEmpty(cursorClone)) {
 			assert cursorClone != null;
 			// Place the item from the cursor:
-			Bukkit.getScheduler().runTask(ShopkeepersPlugin.getInstance(), () -> {
+			this.runTaskForPlayer(() -> {
 				if (!this.isOpen() || this.abortIfContextInvalid()) return;
 
 				cursorClone.setAmount(1);
@@ -227,6 +228,10 @@ public class EquipmentEditorView extends SKView {
 				inventory.setItem(rawSlot, this.toEditorEquipmentItem(equipmentSlot, substitutedItem));
 			});
 		}
+	}
+
+	private void runTaskForPlayer(Runnable task) {
+		RegionThreading.runForEntity(ShopkeepersPlugin.getInstance(), this.getPlayer(), task, 0L);
 	}
 
 	protected void onEquipmentChanged(EquipmentSlot slot, @Nullable UnmodifiableItemStack item) {

@@ -28,7 +28,6 @@ import de.blablubbabc.commons.bootstrap.BlaCommons;
 import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.interaction.TestPlayerInteractEvent;
-import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
 
 class UIListener implements Listener {
@@ -61,7 +60,9 @@ class UIListener implements Listener {
 	// that event handlers are supposed to not invoke any operations that might close the player's
 	// current inventory view. However, in order to guard against plugins that ignore this Bukkit
 	// API note, we check if the view is still valid and skip the late event handling if it is not.
-	private final Deque<Object> eventHandlerStack = new ArrayDeque<>();
+	// On regionized servers, inventory events of different players are processed concurrently.
+	private final ThreadLocal<Deque<Object>> eventHandlerStack
+			= ThreadLocal.withInitial(ArrayDeque::new);
 
 	UIListener(UISessionManager uiSessionManager) {
 		Validate.notNull(uiSessionManager, "uiSessionManager is null");
@@ -69,7 +70,7 @@ class UIListener implements Listener {
 	}
 
 	void onEnable() {
-		Bukkit.getPluginManager().registerEvents(this, BlaCommons.getPlugin());
+		EventUtils.registerEvents(this, BlaCommons.getPlugin());
 		DEFAULT_INVENTORY_EVENTS.forEach(this::registerEventType);
 	}
 
@@ -103,7 +104,10 @@ class UIListener implements Listener {
 				registrationClass,
 				this,
 				EventPriority.LOW,
-				EventUtils.eventExecutor(InventoryEvent.class, this::onInventoryEventEarly),
+				EventUtils.guardedExecutor(EventUtils.eventExecutor(
+						InventoryEvent.class,
+						this::onInventoryEventEarly
+				)),
 				BlaCommons.getPlugin(),
 				false
 		);
@@ -114,7 +118,10 @@ class UIListener implements Listener {
 				registrationClass,
 				this,
 				EventPriority.HIGH,
-				EventUtils.eventExecutor(InventoryEvent.class, this::onInventoryEventLate),
+				EventUtils.guardedExecutor(EventUtils.eventExecutor(
+						InventoryEvent.class,
+						this::onInventoryEventLate
+				)),
 				BlaCommons.getPlugin(),
 				false
 		);
@@ -139,13 +146,13 @@ class UIListener implements Listener {
 		}
 
 		// Keep track of the handling view:
-		eventHandlerStack.push(view != null ? view : NO_VIEW);
+		eventHandlerStack.get().push(view != null ? view : NO_VIEW);
 	}
 
 	private void onInventoryEventLate(InventoryEvent event) {
-		// Not expected to be empty:
-		Object handlingView = Unsafe.assertNonNull(eventHandlerStack.pop());
-		if (handlingView == NO_VIEW) return; // Ignore the event
+		// Only expected to be empty if the early handling of the event failed:
+		Object handlingView = eventHandlerStack.get().poll();
+		if (handlingView == null || handlingView == NO_VIEW) return; // Ignore the event
 
 		View view = (View) handlingView;
 

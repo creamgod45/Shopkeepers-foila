@@ -165,7 +165,7 @@ public class VillagerShop extends BabyableShop<Villager> {
 	}
 
 	private void applyProfession() {
-		Villager entity = this.getEntity();
+		Villager entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setProfession(this.getProfession());
@@ -216,7 +216,7 @@ public class VillagerShop extends BabyableShop<Villager> {
 	}
 
 	private void applyVillagerType() {
-		Villager entity = this.getEntity();
+		Villager entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setVillagerType(this.getVillagerType());
@@ -271,7 +271,7 @@ public class VillagerShop extends BabyableShop<Villager> {
 	}
 
 	private void applyVillagerLevel() {
-		Villager entity = this.getEntity();
+		Villager entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setVillagerLevel(this.getVillagerLevel());

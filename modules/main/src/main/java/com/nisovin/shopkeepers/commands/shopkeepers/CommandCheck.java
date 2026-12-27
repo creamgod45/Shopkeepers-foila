@@ -33,6 +33,7 @@ import de.blablubbabc.commons.commands.arguments.LiteralArgument;
 import de.blablubbabc.commons.commands.context.CommandContextView;
 import de.blablubbabc.commons.text.Text;
 import de.blablubbabc.commons.util.bukkit.ChunkCoords;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.TextUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.taskqueue.TaskQueueStatistics;
@@ -156,6 +157,8 @@ class CommandCheck extends Command {
 			int worldDeadEntitiesInChunks = 0;
 			int worldInvalidEntitiesInChunks = 0;
 			for (Chunk chunk : worldLoadedChunks) {
+				// On regionized servers, we can only check the chunks of the current region:
+				if (!RegionThreading.isOwned(world, chunk.getX(), chunk.getZ())) continue;
 				if (!chunk.isEntitiesLoaded()) continue;
 
 				chunksWithLoadedEntities++;

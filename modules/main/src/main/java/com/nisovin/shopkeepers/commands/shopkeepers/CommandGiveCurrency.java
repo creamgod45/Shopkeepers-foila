@@ -8,6 +8,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
+import com.nisovin.shopkeepers.SKShopkeepersPlugin;
 import com.nisovin.shopkeepers.api.ShopkeepersPlugin;
 import com.nisovin.shopkeepers.currency.Currencies;
 import com.nisovin.shopkeepers.currency.Currency;
@@ -22,6 +23,7 @@ import de.blablubbabc.commons.commands.arguments.SenderPlayerFallback;
 import de.blablubbabc.commons.commands.arguments.StringArgument;
 import de.blablubbabc.commons.commands.context.CommandContextView;
 import de.blablubbabc.commons.text.util.TextHelpers;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.inventory.InventoryUtils;
 import de.blablubbabc.commons.util.java.StringUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
@@ -75,31 +77,33 @@ class CommandGiveCurrency extends Command {
 		ItemStack item = currency.getItemData().createItemStack(amount);
 		assert item != null;
 
-		PlayerInventory inventory = targetPlayer.getInventory();
-		@Nullable ItemStack[] contents = Unsafe.castNonNull(inventory.getStorageContents());
-		int remaining = InventoryUtils.addItems(contents, item);
-		InventoryUtils.setStorageContents(inventory, contents);
-		if (remaining > 0) {
-			item.setAmount(remaining);
-			targetPlayer.getWorld().dropItem(targetPlayer.getEyeLocation(), item);
-		}
+		RegionThreading.executeForEntity(SKShopkeepersPlugin.getInstance(), targetPlayer, () -> {
+			PlayerInventory inventory = targetPlayer.getInventory();
+			@Nullable ItemStack[] contents = Unsafe.castNonNull(inventory.getStorageContents());
+			int remaining = InventoryUtils.addItems(contents, item);
+			InventoryUtils.setStorageContents(inventory, contents);
+			if (remaining > 0) {
+				item.setAmount(remaining);
+				targetPlayer.getWorld().dropItem(targetPlayer.getEyeLocation(), item);
+			}
 
-		// Success:
-		// TODO Show currency item via hover text?
-		// Inform target player:
-		TextHelpers.sendMessage(targetPlayer, Messages.currencyItemsReceived,
-				"amount", amount,
-				"currency", currency.getDisplayName(),
-				"currencyId", currency.getId()
-		);
-		if (!targetSelf) {
-			// Inform command executor:
-			TextHelpers.sendMessage(sender, Messages.currencyItemsGiven,
-					"player", TextHelpers.getPlayerText(targetPlayer),
+			// Success:
+			// TODO Show currency item via hover text?
+			// Inform target player:
+			TextHelpers.sendMessage(targetPlayer, Messages.currencyItemsReceived,
 					"amount", amount,
 					"currency", currency.getDisplayName(),
 					"currencyId", currency.getId()
 			);
-		}
+			if (!targetSelf) {
+				// Inform command executor:
+				TextHelpers.sendMessage(sender, Messages.currencyItemsGiven,
+						"player", TextHelpers.getPlayerText(targetPlayer),
+						"amount", amount,
+						"currency", currency.getDisplayName(),
+						"currencyId", currency.getId()
+				);
+			}
+		});
 	}
 }

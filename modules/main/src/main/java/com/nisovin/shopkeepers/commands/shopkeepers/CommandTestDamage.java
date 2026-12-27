@@ -3,7 +3,6 @@ package com.nisovin.shopkeepers.commands.shopkeepers;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 
 import com.nisovin.shopkeepers.SKShopkeepersPlugin;
 import com.nisovin.shopkeepers.api.ShopkeepersPlugin;
@@ -16,6 +15,7 @@ import de.blablubbabc.commons.commands.arguments.PositiveIntegerArgument;
 import de.blablubbabc.commons.commands.context.CommandContextView;
 import de.blablubbabc.commons.text.Text;
 import de.blablubbabc.commons.util.bukkit.EntityUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.TextUtils;
 import de.blablubbabc.commons.util.bukkit.Ticks;
 
@@ -87,19 +87,19 @@ class CommandTestDamage extends PlayerCommand {
 				+ "&a, Per tick: &e" + timesPerTick + "&a, Duration &e" + durationTicks
 				+ " ticks &a..."));
 
-		new BukkitRunnable() {
+		Runnable damageTask = new Runnable() {
 
 			private int tickCounter = 0;
 
 			@Override
 			public void run() {
-				boolean playerValid = player.isValid();
+				// The damager needs to be ticked by the same region as the target:
+				boolean playerValid = RegionThreading.isOwned(player) && player.isValid();
 				if (tickCounter >= durationTicks || !playerValid || !target.isValid()) {
 					// We are done:
 					if (playerValid) {
 						player.sendMessage(ChatColor.GREEN + "... Done");
 					}
-					this.cancel();
 					return;
 				}
 
@@ -126,7 +126,10 @@ class CommandTestDamage extends PlayerCommand {
 							+ ChatColor.GRAY + " / " + ChatColor.YELLOW + durationTicks
 							+ ChatColor.GRAY + ")");
 				}
+
+				RegionThreading.runForEntity(plugin, target, this, 1L);
 			}
-		}.runTaskTimer(plugin, 1L, 1L);
+		};
+		RegionThreading.runForEntity(plugin, target, damageTask, 1L);
 	}
 }

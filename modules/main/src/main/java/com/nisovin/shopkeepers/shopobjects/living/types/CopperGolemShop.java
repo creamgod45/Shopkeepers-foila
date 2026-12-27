@@ -96,7 +96,7 @@ public class CopperGolemShop extends SKLivingShopObject<Golem> {
 	}
 
 	private void applyWeatherState() {
-		Golem entity = this.getEntity();
+		Golem entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		Compat.getProvider().setCopperGolemWeatherState(entity, this.getWeatherState());

@@ -153,7 +153,7 @@ public class HorseShop extends AbstractHorseShop<Horse> {
 	}
 
 	private void applyColor() {
-		Horse entity = this.getEntity();
+		Horse entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setColor(this.getColor());
@@ -223,7 +223,7 @@ public class HorseShop extends AbstractHorseShop<Horse> {
 	}
 
 	private void applyStyle() {
-		Horse entity = this.getEntity();
+		Horse entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setStyle(this.getStyle());
@@ -281,7 +281,7 @@ public class HorseShop extends AbstractHorseShop<Horse> {
 	}
 
 	private void applyArmor() {
-		Horse entity = this.getEntity();
+		Horse entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		// The armor uses the body equipment slot. If a non-empty equipment item is set, e.g. via

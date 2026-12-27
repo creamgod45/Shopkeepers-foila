@@ -6,6 +6,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
+import com.nisovin.shopkeepers.SKShopkeepersPlugin;
 import com.nisovin.shopkeepers.api.ShopkeepersPlugin;
 import com.nisovin.shopkeepers.api.shopkeeper.ShopType;
 import com.nisovin.shopkeepers.api.shopobjects.ShopObjectType;
@@ -23,6 +24,7 @@ import de.blablubbabc.commons.commands.arguments.PlayerArgument;
 import de.blablubbabc.commons.commands.arguments.SenderPlayerFallback;
 import de.blablubbabc.commons.commands.context.CommandContextView;
 import de.blablubbabc.commons.text.util.TextHelpers;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.inventory.InventoryUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
 
@@ -76,27 +78,29 @@ class CommandGive extends Command {
 
 		shopCreationItem.applyItemMeta();
 
-		PlayerInventory inventory = targetPlayer.getInventory();
-		@Nullable ItemStack[] contents = Unsafe.castNonNull(inventory.getStorageContents());
-		int remaining = InventoryUtils.addItems(contents, item);
-		InventoryUtils.setStorageContents(inventory, contents);
-		if (remaining > 0) {
-			item.setAmount(remaining);
-			targetPlayer.getWorld().dropItem(targetPlayer.getEyeLocation(), item);
-		}
+		RegionThreading.executeForEntity(SKShopkeepersPlugin.getInstance(), targetPlayer, () -> {
+			PlayerInventory inventory = targetPlayer.getInventory();
+			@Nullable ItemStack[] contents = Unsafe.castNonNull(inventory.getStorageContents());
+			int remaining = InventoryUtils.addItems(contents, item);
+			InventoryUtils.setStorageContents(inventory, contents);
+			if (remaining > 0) {
+				item.setAmount(remaining);
+				targetPlayer.getWorld().dropItem(targetPlayer.getEyeLocation(), item);
+			}
 
-		// Success:
-		// TODO Show shop creation item via hover text?
-		// Inform target player:
-		TextHelpers.sendMessage(targetPlayer, Messages.shopCreationItemsReceived,
-				"amount", amount
-		);
-		if (!targetSelf) {
-			// Inform command executor:
-			TextHelpers.sendMessage(sender, Messages.shopCreationItemsGiven,
-					"player", TextHelpers.getPlayerText(targetPlayer),
+			// Success:
+			// TODO Show shop creation item via hover text?
+			// Inform target player:
+			TextHelpers.sendMessage(targetPlayer, Messages.shopCreationItemsReceived,
 					"amount", amount
 			);
-		}
+			if (!targetSelf) {
+				// Inform command executor:
+				TextHelpers.sendMessage(sender, Messages.shopCreationItemsGiven,
+						"player", TextHelpers.getPlayerText(targetPlayer),
+						"amount", amount
+				);
+			}
+		});
 	}
 }

@@ -102,7 +102,7 @@ public class PigShop extends BabyableShop<Pig> {
 	}
 
 	private void applySaddle() {
-		Pig entity = this.getEntity();
+		Pig entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setSaddle(this.hasSaddle());
@@ -148,7 +148,7 @@ public class PigShop extends BabyableShop<Pig> {
 	}
 
 	private void applyVariant() {
-		Pig entity = this.getEntity();
+		Pig entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setVariant(this.getVariant());

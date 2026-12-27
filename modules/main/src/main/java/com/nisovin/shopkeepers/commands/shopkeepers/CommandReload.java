@@ -11,8 +11,12 @@ import de.blablubbabc.commons.commands.Command;
 import de.blablubbabc.commons.commands.CommandException;
 import de.blablubbabc.commons.commands.CommandInput;
 import de.blablubbabc.commons.commands.context.CommandContextView;
+import de.blablubbabc.commons.ui.UISessionManager;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 
 class CommandReload extends Command {
+
+	private static final long UI_CLOSE_DELAY_TICKS = 5L;
 
 	private final SKShopkeepersPlugin plugin;
 
@@ -31,7 +35,18 @@ class CommandReload extends Command {
 	protected void execute(CommandInput input, CommandContextView context) throws CommandException {
 		CommandSender sender = input.getSender();
 
-		// Reload plugin:
+		if (!RegionThreading.isRegionized()) {
+			this.reload(sender);
+			return;
+		}
+
+		// Open UIs can only be closed by the regions of the players. This needs to happen before we
+		// disable the plugin:
+		UISessionManager.getInstance().abortUISessionsDelayed();
+		RegionThreading.runGlobal(plugin, () -> this.reload(sender), UI_CLOSE_DELAY_TICKS);
+	}
+
+	private void reload(CommandSender sender) {
 		plugin.reload();
 		sender.sendMessage(ChatColor.GREEN + "Shopkeepers plugin reloaded!");
 	}

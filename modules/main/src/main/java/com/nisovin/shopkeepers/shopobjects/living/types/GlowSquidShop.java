@@ -86,7 +86,7 @@ public class GlowSquidShop extends SKLivingShopObject<GlowSquid> {
 	}
 
 	private void applyDark() {
-		GlowSquid entity = this.getEntity();
+		GlowSquid entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		// Integer.MAX_VALUE should be sufficiently long to not require periodic refreshes.

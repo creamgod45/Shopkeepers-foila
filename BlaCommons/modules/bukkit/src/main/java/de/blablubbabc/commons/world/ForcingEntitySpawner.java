@@ -1,6 +1,5 @@
 package de.blablubbabc.commons.world;
 
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.EntityType;
 import org.bukkit.event.EventHandler;
@@ -12,7 +11,10 @@ import org.bukkit.plugin.Plugin;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 import de.blablubbabc.commons.logging.Log;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.bukkit.LocationUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
+import de.blablubbabc.commons.util.bukkit.Unguarded;
 
 /**
  * Tries to bypass other plugins that might block the spawning of entities (e.g. region protection
@@ -30,7 +32,7 @@ public class ForcingEntitySpawner implements Listener {
 	}
 
 	public void onEnable() {
-		Bukkit.getPluginManager().registerEvents(this, plugin);
+		EventUtils.registerEvents(this, plugin);
 	}
 
 	public void onDisable() {
@@ -41,7 +43,10 @@ public class ForcingEntitySpawner implements Listener {
 	}
 
 	@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+	@Unguarded
 	void onEntitySpawn(EntitySpawnEvent event) {
+		// Entities that we spawn ourselves are spawned while holding the plugin lock:
+		if (!RegionThreading.isLockHeld()) return;
 		if (nextSpawnLocation == null) return;
 		if (this.matchesForcedCreatureSpawn(event)) {
 			event.setCancelled(false);

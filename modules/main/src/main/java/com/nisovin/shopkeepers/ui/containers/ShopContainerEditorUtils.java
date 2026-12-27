@@ -14,6 +14,7 @@ import com.nisovin.shopkeepers.api.shopkeeper.container.ShopContainer;
 import com.nisovin.shopkeepers.api.shopkeeper.player.PlayerShopkeeper;
 import com.nisovin.shopkeepers.config.Settings;
 import com.nisovin.shopkeepers.container.SKShopContainerType;
+import com.nisovin.shopkeepers.container.ShopContainers;
 import com.nisovin.shopkeepers.lang.Messages;
 
 import de.blablubbabc.commons.text.util.TextHelpers;
@@ -177,6 +178,11 @@ public final class ShopContainerEditorUtils {
 	// Returns a display string for the current state of the container block, or empty to not
 	// display any state.
 	private static String getContainerState(ShopContainer container) {
+		if (!ShopContainers.isAccessible(container)) {
+			// The state of the container is not known:
+			return "";
+		}
+
 		Inventory containerInventory = container.getInventory();
 		if (containerInventory == null) {
 			return Messages.shopContainerStateMissing;
@@ -193,6 +199,11 @@ public final class ShopContainerEditorUtils {
 			Player player,
 			ShopContainer container
 	) {
+		if (!ShopContainers.isAccessible(container)) {
+			TextHelpers.sendMessage(player, Messages.shopContainerNotAccessible);
+			return;
+		}
+
 		// Keep the editor open if the container is missing:
 		if (container.getInventory() == null) {
 			TextHelpers.sendMessage(player, Messages.shopContainerMissing);

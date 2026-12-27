@@ -37,6 +37,7 @@ import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.util.bukkit.ChunkCoords;
 import de.blablubbabc.commons.util.bukkit.EntityUtils;
 import de.blablubbabc.commons.util.bukkit.LocationUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.TextUtils;
 import de.blablubbabc.commons.util.bukkit.Ticks;
 import de.blablubbabc.commons.util.bukkit.WorldUtils;
@@ -96,6 +97,7 @@ public abstract class BaseEntityShopObject<E extends Entity>
 	private final int checkingOffset = nextCheckingOffset.getAndIncrement();
 	private final RateLimiter checkLimiter = new RateLimiter(CHECK_PERIOD_SECONDS, checkingOffset);
 	private boolean skipRespawnAttemptsIfPeaceful = false;
+	private boolean refreshPending = false;
 
 	protected BaseEntityShopObject(
 			BaseEntityShopObjectCreationContext context,
@@ -144,6 +146,34 @@ public abstract class BaseEntityShopObject<E extends Entity>
 	@Override
 	public @Nullable E getEntity() {
 		return entity;
+	}
+
+	/**
+	 * Gets the entity in order to apply a changed property to it.
+	 * <p>
+	 * On {@link RegionThreading#isRegionized() regionized servers}, if the entity cannot be accessed
+	 * from the current thread, this returns <code>null</code> and respawns the entity later, which
+	 * also applies the changed property.
+	 * 
+	 * @return the entity, or <code>null</code> if not spawned or not accessible
+	 */
+	protected final @Nullable E getEntityForUpdate() {
+		E entity = this.getEntity();
+		if (entity == null || RegionThreading.isOwned(entity)) {
+			return entity;
+		}
+
+		if (!refreshPending) {
+			refreshPending = true;
+			RegionThreading.runForEntity(SKShopkeepersPlugin.getInstance(), entity, () -> {
+				refreshPending = false;
+				// Skip if the entity has already been respawned in the meantime:
+				if (this.getEntity() == entity) {
+					this.respawn();
+				}
+			}, 1L);
+		}
+		return null;
 	}
 
 	private @Nullable Location getSpawnLocation() {
@@ -249,10 +279,15 @@ public abstract class BaseEntityShopObject<E extends Entity>
 
 		// Remove the entity (if it hasn't been removed already):
 		if (!entity.isDead()) {
-			entity.remove();
+			RegionThreading.cleanUpEntity(SKShopkeepersPlugin.getInstance(), entity, () -> {
+				if (!entity.isDead()) {
+					entity.remove();
+				}
+			});
 		}
 
 		this.entity = null;
+		refreshPending = false;
 	}
 
 	@SuppressWarnings("unchecked")
@@ -462,6 +497,10 @@ public abstract class BaseEntityShopObject<E extends Entity>
 		Entity entity = this.entity;
 		if (entity == null) return false; // Ignore if not spawned
 
+		if (!this.canTeleport(entity, shopkeeper.getLocation())) {
+			return this.respawn();
+		}
+
 		Location spawnLocation = this.getSpawnLocation();
 		if (spawnLocation == null) return false;
 
@@ -473,6 +512,23 @@ public abstract class BaseEntityShopObject<E extends Entity>
 		context.baseEntityShops.getEntityAI().updateLocation(this);
 
 		return teleportSuccess;
+	}
+
+	// On regionized servers, we can only teleport the entity if both the entity and the destination
+	// are located in the region that is ticked by the current thread. Otherwise, we respawn it.
+	private boolean canTeleport(Entity entity, @Nullable Location location) {
+		return !RegionThreading.isRegionized()
+				|| (RegionThreading.isOwned(entity)
+						&& location != null
+						&& RegionThreading.isOwned(location));
+	}
+
+	private void teleport(Entity entity, Location location) {
+		boolean success = SKShopkeepersPlugin.getInstance().getForcingEntityTeleporter()
+				.teleport(entity, location);
+		if (!success && RegionThreading.isRegionized()) {
+			this.respawn();
+		}
 	}
 
 	// TICKING
@@ -609,6 +665,12 @@ public abstract class BaseEntityShopObject<E extends Entity>
 	private void teleportBackIfMoved() {
 		assert this.isActive();
 		E entity = Unsafe.assertNonNull(this.entity);
+		if (!this.canTeleport(entity, shopkeeper.getLocation())) {
+			// The entity moved into another region:
+			this.respawn();
+			return;
+		}
+
 		// Note: Comparing the entity's current location with the last spawn location (instead of
 		// freshly calculating the 'intended' spawn location) not only provides a small performance
 		// benefit, but also ensures that shopkeeper mobs don't start to fall if the block below
@@ -642,10 +704,12 @@ public abstract class BaseEntityShopObject<E extends Entity>
 			spawnLocation.setPitch(entityLoc.getPitch());
 			this.lastSpawnLocation = spawnLocation;
 
-			SKShopkeepersPlugin.getInstance().getForcingEntityTeleporter()
-					.teleport(entity, spawnLocation);
+			this.teleport(entity, spawnLocation);
 
-			this.overwriteAI();
+			// Not spawned: The entity could not be teleported and is pending to be respawned.
+			if (this.isSpawned()) {
+				this.overwriteAI();
+			}
 		}
 		sharedLocation.setWorld(null); // Reset
 	}
@@ -653,12 +717,15 @@ public abstract class BaseEntityShopObject<E extends Entity>
 	public void teleportBack() {
 		@Nullable E entity = this.getEntity(); // Null if not spawned
 		if (entity == null) return;
+		if (!this.canTeleport(entity, this.lastSpawnLocation)) return;
 
 		Location lastSpawnLocation = Unsafe.assertNonNull(this.lastSpawnLocation);
 		Location entityLoc = entity.getLocation();
 		lastSpawnLocation.setYaw(entityLoc.getYaw());
 		lastSpawnLocation.setPitch(entityLoc.getPitch());
 
+		// If this fails on a regionized server, we do not respawn the entity here, because this might
+		// be called while the entity is being spawned. The regular tick checks take care of it.
 		SKShopkeepersPlugin.getInstance().getForcingEntityTeleporter()
 				.teleport(entity, lastSpawnLocation);
 	}
@@ -682,7 +749,7 @@ public abstract class BaseEntityShopObject<E extends Entity>
 
 	@Override
 	public void setName(@Nullable String name) {
-		@Nullable E entity = this.entity;
+		@Nullable E entity = this.getEntityForUpdate();
 		if (entity == null) return;
 		this.applyName(entity, name);
 	}
@@ -703,7 +770,7 @@ public abstract class BaseEntityShopObject<E extends Entity>
 	@Override
 	public @Nullable String getName() {
 		@Nullable E entity = this.entity;
-		if (entity == null) return null;
+		if (entity == null || !RegionThreading.isOwned(entity)) return null;
 		return entity.getCustomName();
 	}
 

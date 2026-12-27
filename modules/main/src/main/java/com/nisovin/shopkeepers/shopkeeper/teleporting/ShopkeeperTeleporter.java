@@ -5,12 +5,15 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
+import com.nisovin.shopkeepers.SKShopkeepersPlugin;
 import com.nisovin.shopkeepers.api.shopkeeper.Shopkeeper;
 import com.nisovin.shopkeepers.lang.Messages;
 import com.nisovin.shopkeepers.util.bukkit.SKTextUtils;
 
 import de.blablubbabc.commons.text.util.TextHelpers;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.TeleportHelper;
+import de.blablubbabc.commons.util.java.Unsafe;
 
 /**
  * Helper for teleporting players to shopkeepers.
@@ -20,12 +23,27 @@ public final class ShopkeeperTeleporter {
 	private static final double TELEPORT_DISTANCE = 2.0D;
 	private static final TeleportHelper TELEPORT_HELPER = TeleportHelper.DEFAULT;
 
-	public static boolean teleport(Player player, Shopkeeper shopkeeper, boolean force, @Nullable CommandSender sender) {
+	/**
+	 * Teleports the given player to the given shopkeeper.
+	 * <p>
+	 * On {@link RegionThreading#isRegionized() regionized servers}, the teleport is completed at a
+	 * later point in time.
+	 * 
+	 * @param player
+	 *            the player, not <code>null</code>
+	 * @param shopkeeper
+	 *            the shopkeeper, not <code>null</code>
+	 * @param force
+	 *            <code>true</code> to teleport the player even if no safe location is found
+	 * @param sender
+	 *            the command sender to inform about the result, can be <code>null</code>
+	 */
+	public static void teleport(Player player, Shopkeeper shopkeeper, boolean force, @Nullable CommandSender sender) {
 		if (shopkeeper.isVirtual()) {
 			if (sender != null) {
 				TextHelpers.sendMessage(sender, Messages.teleportVirtualShopkeeper);
 			}
-			return false;
+			return;
 		}
 
 		var shopObject = shopkeeper.getShopObject();
@@ -37,11 +55,29 @@ public final class ShopkeeperTeleporter {
 				if (sender != null) {
 					TextHelpers.sendMessage(sender, Messages.teleportShopkeeperWorldNotLoaded);
 				}
-				return false;
+				return;
 			}
 		}
 		assert shopkeeperLocation != null;
 
+		// The search for a safe location has to be run by the region of the shopkeeper:
+		final Location finalShopkeeperLocation = shopkeeperLocation;
+		RegionThreading.loadChunkAndRun(
+				SKShopkeepersPlugin.getInstance(),
+				Unsafe.assertNonNull(shopkeeperLocation.getWorld()),
+				shopkeeperLocation.getBlockX() >> 4,
+				shopkeeperLocation.getBlockZ() >> 4,
+				() -> teleport(player, shopkeeper, finalShopkeeperLocation, force, sender)
+		);
+	}
+
+	private static void teleport(
+			Player player,
+			Shopkeeper shopkeeper,
+			Location shopkeeperLocation,
+			boolean force,
+			@Nullable CommandSender sender
+	) {
 		// Teleport the player a few blocks in front of the shopkeeper:
 		shopkeeperLocation.setYaw(shopkeeper.getYaw());
 		shopkeeperLocation.setPitch(0);
@@ -68,7 +104,7 @@ public final class ShopkeeperTeleporter {
 				if (sender != null) {
 					TextHelpers.sendMessage(sender, Messages.teleportNoSafeLocationFound);
 				}
-				return false;
+				return;
 			}
 
 			// Force: Teleport to the shopkeeper's location, even if it is unsafe.
@@ -84,20 +120,19 @@ public final class ShopkeeperTeleporter {
 		teleportLocation.setDirection(shopkeeperLocation.toVector().subtract(teleportPlayerEyeLocationVector));
 		teleportLocation.setPitch(0);
 
-		if (!player.teleport(teleportLocation)) {
-			if (sender != null) {
-				TextHelpers.sendMessage(sender, Messages.teleportFailed);
-			}
-			return false;
-		}
+		RegionThreading.teleport(player, teleportLocation, success -> {
+			if (sender == null) return;
 
-		if (sender != null) {
+			if (!success) {
+				TextHelpers.sendMessage(sender, Messages.teleportFailed);
+				return;
+			}
+
 			TextHelpers.sendMessage(sender, Messages.teleportSuccess,
 					"player", TextHelpers.getPlayerText(player),
 					"shop", SKTextUtils.getShopText(shopkeeper)
 			);
-		}
-		return true;
+		});
 	}
 
 	private ShopkeeperTeleporter() {

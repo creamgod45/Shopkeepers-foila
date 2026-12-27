@@ -116,7 +116,7 @@ public class FoxShop extends SittableShop<Fox> {
 	}
 
 	private void applyFoxType() {
-		Fox entity = this.getEntity();
+		Fox entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setFoxType(this.getFoxType());
@@ -175,7 +175,7 @@ public class FoxShop extends SittableShop<Fox> {
 	}
 
 	private void applySleeping() {
-		Fox entity = this.getEntity();
+		Fox entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setSleeping(this.isSleeping());
@@ -232,7 +232,7 @@ public class FoxShop extends SittableShop<Fox> {
 	}
 
 	private void applyCrouching() {
-		Fox entity = this.getEntity();
+		Fox entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setCrouching(this.isCrouching());

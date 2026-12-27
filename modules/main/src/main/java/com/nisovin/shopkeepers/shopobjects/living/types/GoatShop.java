@@ -113,7 +113,7 @@ public class GoatShop extends BabyableShop<Goat> {
 	}
 
 	private void applyScreaming() {
-		Goat entity = this.getEntity();
+		Goat entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setScreaming(this.isScreaming());
@@ -164,7 +164,7 @@ public class GoatShop extends BabyableShop<Goat> {
 	}
 
 	private void applyLeftHorn() {
-		Goat entity = this.getEntity();
+		Goat entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setLeftHorn(this.hasLeftHorn());
@@ -214,7 +214,7 @@ public class GoatShop extends BabyableShop<Goat> {
 	}
 
 	private void applyRightHorn() {
-		Goat entity = this.getEntity();
+		Goat entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setRightHorn(this.hasRightHorn());

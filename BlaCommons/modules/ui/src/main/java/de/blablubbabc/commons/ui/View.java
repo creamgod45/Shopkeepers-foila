@@ -20,7 +20,7 @@ import de.blablubbabc.commons.bootstrap.BlaCommons;
 import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.text.util.TextHelpers;
 import de.blablubbabc.commons.util.bukkit.EventUtils;
-import de.blablubbabc.commons.util.bukkit.SchedulerUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.java.Validate;
 
 /**
@@ -48,6 +48,8 @@ public abstract class View {
 
 	private boolean valid = true;
 	private boolean uiActive = true;
+	// Set if this view is about to be aborted by the thread that ticks the player:
+	private boolean abortPending = false;
 
 	private @Nullable InventoryView inventoryView;
 
@@ -201,6 +203,15 @@ public abstract class View {
 		uiActive = true;
 	}
 
+	void setAbortPending() {
+		abortPending = true;
+		this.deactivateUI();
+	}
+
+	boolean isAbortPending() {
+		return abortPending;
+	}
+
 	/**
 	 * Closes this UI session.
 	 * <p>
@@ -212,8 +223,12 @@ public abstract class View {
 	public final void close() {
 		if (!this.isValid()) return;
 
-		// This triggers an InventoryCloseEvent which ends the UI session:
-		player.closeInventory();
+		RegionThreading.executeForEntity(BlaCommons.getPlugin(), player, () -> {
+			if (!this.isValid()) return;
+
+			// This triggers an InventoryCloseEvent which ends the UI session:
+			player.closeInventory();
+		});
 	}
 
 	/**
@@ -237,14 +252,14 @@ public abstract class View {
 		this.deactivateUI();
 
 		// This fails during plugin disable. However, all UIs will be closed anyway.
-		SchedulerUtils.runTaskOrOmit(BlaCommons.getPlugin(), () -> {
+		RegionThreading.runForEntity(BlaCommons.getPlugin(), player, () -> {
 			if (!this.isValid()) return;
 
 			this.close();
 			if (task != null) {
 				task.run();
 			}
-		});
+		}, 0L);
 	}
 
 	/**
@@ -278,16 +293,16 @@ public abstract class View {
 	public final void abortDelayedAndRunTask(@Nullable Runnable task) {
 		if (!this.isValid()) return;
 
-		this.deactivateUI();
+		this.setAbortPending();
 
 		// This fails during plugin disable. However, all UIs will be closed anyway.
-		SchedulerUtils.runTaskOrOmit(BlaCommons.getPlugin(), () -> {
+		RegionThreading.runForEntity(BlaCommons.getPlugin(), player, () -> {
 			if (!this.isValid()) return;
 			this.abort();
 			if (task != null) {
 				task.run();
 			}
-		});
+		}, 0L);
 	}
 
 	/**
@@ -517,7 +532,7 @@ public abstract class View {
 	public final void updateAreaInAllViews(String area) {
 		UISessionManager.getInstance()
 				.getUISessionsForContext(this.getContext().getObject(), this.getUIType())
-				.forEach(view -> view.updateArea(area));
+				.forEach(view -> view.runIfValid(() -> view.updateArea(area)));
 	}
 
 	/**
@@ -535,7 +550,23 @@ public abstract class View {
 	public final void updateAllViews() {
 		UISessionManager.getInstance()
 				.getUISessionsForContext(this.getContext().getObject(), this.getUIType())
-				.forEach(view -> view.updateInventory());
+				.forEach(view -> view.runIfValid(view::updateInventory));
+	}
+
+	/**
+	 * Runs the given task on the thread that ticks the player, if the view is still valid then.
+	 * <p>
+	 * If the player can be accessed from the current thread, the task is run immediately.
+	 * 
+	 * @param task
+	 *            the task, not <code>null</code>
+	 */
+	public final void runIfValid(Runnable task) {
+		RegionThreading.executeForEntity(BlaCommons.getPlugin(), player, () -> {
+			if (this.isValid()) {
+				task.run();
+			}
+		});
 	}
 
 	// UI STATE
@@ -800,6 +831,16 @@ public abstract class View {
 					+ "' of player " + this.getPlayer().getName() + " is no longer valid. Some "
 					+ "plugin might have unexpectedly closed the inventory while the event was "
 					+ "still being processed!");
+			if (RegionThreading.isRegionized()) {
+				EventUtils.setCancelled(event, true);
+			}
+			return;
+		}
+
+		// On regionized servers, another thread might have deactivated the UI since the early
+		// handling of the event, for example because the shop has been deleted:
+		if (RegionThreading.isRegionized() && !this.isUIActive()) {
+			EventUtils.setCancelled(event, true);
 			return;
 		}
 

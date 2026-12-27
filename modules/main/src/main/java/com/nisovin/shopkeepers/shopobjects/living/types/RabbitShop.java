@@ -89,7 +89,7 @@ public class RabbitShop extends BabyableShop<Rabbit> {
 	}
 
 	private void applyRabbitType() {
-		Rabbit entity = this.getEntity();
+		Rabbit entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		Rabbit.Type rabbitType = this.getRabbitType();

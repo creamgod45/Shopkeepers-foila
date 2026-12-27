@@ -8,7 +8,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.inventory.Inventory;
 
-import com.nisovin.shopkeepers.container.ShopContainers;
+import de.blablubbabc.commons.util.bukkit.Unguarded;
 
 /**
  * Prevents item movement from/to protected containers. Can be disabled via a config setting.
@@ -22,6 +22,7 @@ class InventoryMoveItemListener implements Listener {
 	}
 
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onInventoryMoveItem(InventoryMoveItemEvent event) {
 		assert event.getSource() != null && event.getDestination() != null;
 		if (this.isProtectedInventory(event.getSource())
@@ -37,8 +38,7 @@ class InventoryMoveItemListener implements Listener {
 		Location inventoryLocation = inventory.getLocation(); // can be null
 		if (inventoryLocation == null) return false;
 		Block block = inventoryLocation.getBlock(); // not null
-		if (!ShopContainers.isSupportedContainer(block.getType())) return false;
 		// Also checks for protected connected chests (double chests):
-		return protectedContainers.isContainerProtected(block, null);
+		return protectedContainers.isProtectedContainer(block);
 	}
 }

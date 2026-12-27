@@ -8,13 +8,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.bukkit.scheduler.BukkitRunnable;
-
 import com.nisovin.shopkeepers.SKShopkeepersPlugin;
 import com.nisovin.shopkeepers.debug.SKDebugOptions;
 import com.nisovin.shopkeepers.shopkeeper.AbstractShopkeeper;
 
 import de.blablubbabc.commons.logging.Log;
+import de.blablubbabc.commons.util.bukkit.ChunkCoords;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.java.CyclicCounter;
 import de.blablubbabc.commons.util.java.Validate;
 
@@ -222,12 +222,12 @@ public class ShopkeeperTicker {
 		new ShopkeeperTickTask().start();
 	}
 
-	private final class ShopkeeperTickTask extends BukkitRunnable {
+	private final class ShopkeeperTickTask implements Runnable {
 
 		private static final int PERIOD = TICKING_PERIOD_TICKS / TICKING_GROUPS;
 
 		void start() {
-			this.runTaskTimer(plugin, PERIOD, PERIOD);
+			RegionThreading.runGlobalTimer(plugin, this, PERIOD, PERIOD);
 		}
 
 		@Override
@@ -237,11 +237,52 @@ public class ShopkeeperTicker {
 	}
 
 	private void tickShopkeepers() {
+		TickingGroup tickingGroup = this.getTickingGroup(activeTickingGroup.getAndIncrement());
+		if (RegionThreading.isRegionized()) {
+			this.tickShopkeepersInRegions(tickingGroup.getShopkeepers());
+		} else {
+			this.tickShopkeepers(tickingGroup.getShopkeepers());
+		}
+	}
+
+	// Ticks the shopkeepers of each chunk on the thread that ticks the region of the chunk.
+	private void tickShopkeepersInRegions(Collection<? extends AbstractShopkeeper> shopkeepers) {
+		Map<ChunkCoords, List<AbstractShopkeeper>> shopkeepersByChunk = new LinkedHashMap<>();
+		shopkeepers.forEach(shopkeeper -> {
+			var chunkCoords = shopkeeper.getLastChunkCoords();
+			if (chunkCoords == null) return;
+
+			shopkeepersByChunk.computeIfAbsent(chunkCoords, key -> new ArrayList<>())
+					.add(shopkeeper);
+		});
+
+		shopkeepersByChunk.forEach((chunkCoords, chunkShopkeepers) -> {
+			var world = chunkCoords.getWorld();
+			// Skip chunks that are in the process of being unloaded:
+			if (world == null || !chunkCoords.isChunkLoaded()) return;
+
+			RegionThreading.runAtChunk(
+					plugin,
+					world,
+					chunkCoords.getChunkX(),
+					chunkCoords.getChunkZ(),
+					() -> {
+						// Skip shopkeepers that have been moved in the meantime:
+						chunkShopkeepers.removeIf(
+								shopkeeper -> !chunkCoords.equals(shopkeeper.getLastChunkCoords())
+						);
+						this.tickShopkeepers(chunkShopkeepers);
+					},
+					1L
+			);
+		});
+	}
+
+	private void tickShopkeepers(Collection<? extends AbstractShopkeeper> shopkeepers) {
 		dirty = false;
 
 		currentlyTicking = true;
-		TickingGroup tickingGroup = this.getTickingGroup(activeTickingGroup.getValue());
-		tickingGroup.getShopkeepers().forEach(this::tickShopkeeper);
+		shopkeepers.forEach(this::tickShopkeeper);
 		currentlyTicking = false;
 
 		// Process pending shopkeeper ticking registration changes:
@@ -259,9 +300,6 @@ public class ShopkeeperTicker {
 		if (dirty) {
 			plugin.getShopkeeperStorage().saveDelayed();
 		}
-
-		// Update the active ticking group:
-		activeTickingGroup.getAndIncrement();
 	}
 
 	private void tickShopkeeper(AbstractShopkeeper shopkeeper) {

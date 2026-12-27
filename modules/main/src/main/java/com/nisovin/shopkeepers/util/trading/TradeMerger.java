@@ -3,7 +3,6 @@ package com.nisovin.shopkeepers.util.trading;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-import org.bukkit.Bukkit;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -12,6 +11,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 
 import com.nisovin.shopkeepers.api.events.ShopkeeperTradeEvent;
 
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.Ticks;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
@@ -216,7 +216,7 @@ public class TradeMerger {
 		this.endMergeDurationTask();
 
 		// Start a new delayed task that ends the trade merging after a certain maximum duration:
-		mergeDurationTask = Bukkit.getScheduler().runTaskLater(
+		mergeDurationTask = RegionThreading.runGlobal(
 				plugin,
 				new MaxMergeDurationTimeoutTask(),
 				mergeDurationTicks
@@ -273,7 +273,7 @@ public class TradeMerger {
 		assert taskDelayTicks >= 1; // Due to the threshold checked above
 		// Keep track of the timestamp of the last merged trade:
 		nextMergeTimeoutStartNanos = lastMergedTradeNanos;
-		nextMergeTimeoutTask = Bukkit.getScheduler().runTaskLater(
+		nextMergeTimeoutTask = RegionThreading.runGlobal(
 				plugin,
 				new NextMergeTimeoutTask(),
 				taskDelayTicks

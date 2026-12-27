@@ -428,6 +428,7 @@ button-add-shop-container: "&aBehälter hinzufügen"
 button-add-shop-container-lore: []
 
 shop-container-missing: "&7Der Behälter ist derzeit nicht vorhanden."
+shop-container-not-accessible: "&7Du bist zu weit von den Behältern dieses Shops entfernt."
 click-shop-container-to-add: "&aBitte rechtsklicke einen Behälter, um ihn zum Shop hinzuzufügen.\n  &aZum Abbrechen linksklicken."
 container-selection-aborted: "&7Behälterauswahl abgebrochen."
 shop-container-added: "&aBehälter hinzugefügt: &e{container_x}, {container_y}, {container_z}"

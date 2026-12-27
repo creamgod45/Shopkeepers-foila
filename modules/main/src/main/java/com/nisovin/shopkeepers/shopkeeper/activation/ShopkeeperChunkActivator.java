@@ -28,7 +28,10 @@ import com.nisovin.shopkeepers.shopkeeper.ticking.ShopkeeperTicker;
 
 import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.util.bukkit.ChunkCoords;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.bukkit.MutableChunkCoords;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
+import de.blablubbabc.commons.util.bukkit.SchedulerUtils;
 import de.blablubbabc.commons.util.bukkit.TextUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
@@ -104,7 +107,7 @@ public class ShopkeeperChunkActivator {
 				Bukkit.getViewDistance()
 		);
 
-		Bukkit.getPluginManager().registerEvents(listener, plugin);
+		EventUtils.registerEvents(listener, plugin);
 	}
 
 	public void onDisable() {
@@ -280,6 +283,16 @@ public class ShopkeeperChunkActivator {
 					() -> "Detected chunk load for already active chunk: "
 							+ TextUtils.getChunkString(chunk)
 			);
+			// On regionized servers, the chunk entry might have been set up as active just before
+			// the previous unload of the chunk was completed:
+			if (RegionThreading.isRegionized()) {
+				shopkeeperSpawner.spawnChunkShopkeepers(
+						chunkData.getChunkCoords(),
+						"chunk load",
+						SHOPKEEPER_IS_ACTIVE.and(shopkeeper -> !shopkeeper.getShopObject().isSpawned()),
+						false
+				);
+			}
 			return;
 		} else if (chunkData.isActivationDelayed()) {
 			Log.debug(SKDebugOptions.SHOPKEEPER_ACTIVATION,
@@ -304,7 +317,7 @@ public class ShopkeeperChunkActivator {
 
 		void start() {
 			assert !chunkData.isActive() && !chunkData.isActivationDelayed();
-			BukkitTask task = Bukkit.getScheduler().runTaskLater(
+			BukkitTask task = SchedulerUtils.runTaskLaterOrOmit(
 					plugin,
 					this,
 					CHUNK_ACTIVATION_DELAY_TICKS
@@ -316,13 +329,16 @@ public class ShopkeeperChunkActivator {
 		public void run() {
 			assert chunkData.getChunkCoords().isChunkLoaded(); // We stop the task on chunk unloads
 			chunkData.setDelayedActivationTask(null);
+			// On regionized servers, the chunk might be in the process of being unloaded:
+			if (RegionThreading.isRegionized() && !chunkData.getChunkCoords().isChunkLoaded()) return;
+
 			activateChunk(chunkData);
 		}
 	}
 
 	void activatePendingNearbyChunksDelayed(Player player) {
 		assert player != null;
-		Bukkit.getScheduler().runTask(plugin, new ActivatePendingNearbyChunksTask(player));
+		SchedulerUtils.runTaskOrOmit(plugin, new ActivatePendingNearbyChunksTask(player));
 	}
 
 	private class ActivatePendingNearbyChunksTask implements Runnable {

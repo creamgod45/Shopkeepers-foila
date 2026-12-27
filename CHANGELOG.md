@@ -5,6 +5,18 @@ Date format: (YYYY-MM-DD)
 ### Supported MC versions: 26.4.1, 26.3, 26.2, 26.1.2, 1.21.11, 1.21.10, 1.21.8, 1.21.7, 1.21.6, 1.21.5
 
 * Fix: Sign shops appeared without text for the player who moved or created them while holding a placeable block (SPIGOT-8167). As a workaround, we update the sign again 2 ticks later.
+* Add support for [Folia](https://papermc.io/software/folia) and other servers with regionized multithreading. On all other servers, the plugin behaves as before.
+  * Shopkeeper entities, signs, containers, players and UIs are only accessed by the thread of the region that owns them. Tasks are run by the region, entity, global and async schedulers.
+  * The state of the plugin is protected by a plugin-wide lock. Frequently called event handlers that only access thread-safe data (e.g. hopper item movements) don't acquire this lock.
+  * Limitation: Citizens shopkeepers and the plugin metrics are disabled on Folia.
+  * Limitation: Trades are cancelled if the shop container is located in a region that is currently ticked by another thread, e.g. when trading remotely.
+  * Limitation: On server shutdown, shop signs remain in the world and are replaced when the shopkeepers are spawned again.
+  * `/shopkeeper teleport`, `replaceAllWithVanillaVillagers` and `reload` complete a few ticks later on Folia.
+  * API: On Folia, API methods that access the world, a player or a shop object have to be called by the thread that owns the affected region. The events of this plugin are called by the thread of the region that they occur in.
+* Build: Include the sources of the BlaCommons library.
+
+**Message changes:**  
+* Added `shop-container-not-accessible`.
 
 ## v2.29.0 (2026-12-22)
 ### Supported MC versions: 26.4.1, 26.3, 26.2, 26.1.2, 1.21.11, 1.21.10, 1.21.8, 1.21.7, 1.21.6, 1.21.5

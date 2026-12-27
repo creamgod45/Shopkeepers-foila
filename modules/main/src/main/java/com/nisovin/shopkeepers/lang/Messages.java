@@ -524,6 +524,7 @@ public class Messages extends BukkitConfig {
 	public static List<String> buttonAddShopContainerLore = c(Arrays.asList());
 
 	public static Text shopContainerMissing = Text.parse("&7The container is currently missing.");
+	public static Text shopContainerNotAccessible = Text.parse("&7You are too far away from the containers of this shop.");
 	public static Text clickShopContainerToAdd = Text.parse("&aPlease right-click a container to add it to the shop.\n"
 			+ "  &aLeft-click to abort.");
 	public static Text containerSelectionAborted = Text.parse("&7Container selection aborted.");

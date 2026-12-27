@@ -94,7 +94,7 @@ public class PufferFishShop extends SKLivingShopObject<PufferFish> {
 	}
 
 	private void applyPuffState() {
-		PufferFish entity = this.getEntity();
+		PufferFish entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setPuffState(this.getPuffState());

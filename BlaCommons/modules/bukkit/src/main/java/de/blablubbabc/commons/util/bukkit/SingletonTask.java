@@ -101,7 +101,7 @@ public abstract class SingletonTask {
 	 * @return <code>true</code> if an execution is in progress
 	 */
 	public final boolean isRunning() {
-		assert Bukkit.isPrimaryThread();
+		assert SchedulerUtils.isMainThread();
 		return (state != State.NOT_RUNNING);
 	}
 
@@ -111,7 +111,7 @@ public abstract class SingletonTask {
 	 * @return <code>true</code> if there is an execution that is currently being post-processed
 	 */
 	public final boolean isPostProcessing() {
-		assert Bukkit.isPrimaryThread();
+		assert SchedulerUtils.isMainThread();
 		return (state == State.SYNC_CALLBACK);
 	}
 
@@ -126,14 +126,14 @@ public abstract class SingletonTask {
 	}
 
 	private boolean isWithinSyncExecution() {
-		assert Bukkit.isPrimaryThread();
+		assert SchedulerUtils.isMainThread();
 		return (state == State.PREPARING)
 				|| (asyncTask == null && state == State.EXECUTING)
 				|| (state == State.SYNC_CALLBACK);
 	}
 
 	private void validateMainThreadAndNotWithinExecution() {
-		Validate.State.isTrue(Bukkit.isPrimaryThread(),
+		Validate.State.isTrue(SchedulerUtils.isMainThread(),
 				"This operation has to be called from the main thread!");
 		if (this.isWithinSyncExecution()) {
 			throw Validate.State.error(
@@ -377,18 +377,30 @@ public abstract class SingletonTask {
 	 */
 	public abstract class InternalAsyncTask implements Runnable {
 
-		private @Nullable BukkitTask task; // Captured Bukkit task
+		private @Nullable BukkitTask task; // Captured Bukkit task. Guarded by the execution lock.
 
 		protected InternalAsyncTask() {
 		}
 
 		private BukkitTask runTaskAsynchronously() {
-			this.task = Bukkit.getScheduler().runTaskAsynchronously(plugin, this);
-			return task;
+			// The lock ensures that the task is captured before it starts its execution: On regionized
+			// servers, the task might be started immediately.
+			synchronized (executionLock) {
+				var task = Validate.State.notNull(
+						SchedulerUtils.runAsyncTaskOrOmit(plugin, this),
+						"Failed to schedule the async task!"
+				);
+				this.task = task;
+				return task;
+			}
 		}
 
 		@Override
 		public final void run() {
+			BukkitTask task;
+			synchronized (executionLock) {
+				task = this.task;
+			}
 			executeTask(task);
 		}
 	}

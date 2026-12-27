@@ -70,7 +70,7 @@ public class EndermanShop extends SKLivingShopObject<Enderman> {
 	// CARRIED BLOCK (edited via the equipment editor)
 
 	private void applyCarriedBlock() {
-		@Nullable Enderman entity = this.getEntity();
+		@Nullable Enderman entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		@Nullable BlockData blockData = null;

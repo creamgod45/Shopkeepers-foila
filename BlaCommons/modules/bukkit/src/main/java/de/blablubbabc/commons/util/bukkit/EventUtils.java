@@ -1,7 +1,9 @@
 package de.blablubbabc.commons.util.bukkit;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -9,8 +11,11 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+import org.bukkit.Bukkit;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
+import org.bukkit.event.EventException;
+import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -74,6 +79,109 @@ public final class EventUtils {
 			// We already checked that the event class is assignment compatible, so this unchecked
 			// cast is safe:
 			eventConsumer.accept((E) event);
+		};
+	}
+
+	/**
+	 * Registers the event handlers of the given listener.
+	 * <p>
+	 * On {@link RegionThreading#isRegionized() regionized servers}, the event handlers are invoked
+	 * while holding the plugin lock, except for handlers that are marked as {@link Unguarded} and
+	 * the handling of asynchronous events.
+	 * 
+	 * @param listener
+	 *            the listener, not <code>null</code>
+	 * @param plugin
+	 *            the plugin, not <code>null</code>
+	 */
+	public static void registerEvents(Listener listener, Plugin plugin) {
+		Validate.notNull(listener, "listener is null");
+		Validate.notNull(plugin, "plugin is null");
+		if (!RegionThreading.isRegionized()) {
+			Bukkit.getPluginManager().registerEvents(listener, plugin);
+			return;
+		}
+
+		// Similar to Bukkit: Includes the inherited public methods.
+		Set<Method> methods = new LinkedHashSet<>();
+		methods.addAll(Arrays.asList(listener.getClass().getMethods()));
+		methods.addAll(Arrays.asList(listener.getClass().getDeclaredMethods()));
+		for (Method method : methods) {
+			var eventHandler = method.getAnnotation(EventHandler.class);
+			if (eventHandler == null || method.isBridge() || method.isSynthetic()) {
+				continue;
+			}
+
+			var parameterTypes = method.getParameterTypes();
+			Validate.isTrue(
+					parameterTypes.length == 1 && Event.class.isAssignableFrom(parameterTypes[0]),
+					() -> "Invalid event handler method: " + method
+			);
+			var eventClass = parameterTypes[0].asSubclass(Event.class);
+			method.setAccessible(true);
+			EventExecutor executor = (eventListener, event) -> {
+				if (!eventClass.isInstance(event)) {
+					return;
+				}
+
+				try {
+					method.invoke(eventListener, event);
+				} catch (InvocationTargetException e) {
+					throw new EventException(e.getCause());
+				} catch (Exception e) {
+					throw new EventException(e);
+				}
+			};
+
+			if (!method.isAnnotationPresent(Unguarded.class)) {
+				executor = guardedExecutor(executor);
+			}
+			Bukkit.getPluginManager().registerEvent(
+					eventClass,
+					listener,
+					eventHandler.priority(),
+					executor,
+					plugin,
+					eventHandler.ignoreCancelled()
+			);
+		}
+	}
+
+	/**
+	 * Creates an {@link EventExecutor} that acquires the plugin lock before it invokes the given
+	 * executor.
+	 * <p>
+	 * If the lock cannot be acquired, the event is cancelled: Our event handlers protect shops and
+	 * their items, so it is not safe to skip them.
+	 * 
+	 * @param executor
+	 *            the executor, not <code>null</code>
+	 * @return the executor to register, not <code>null</code>
+	 */
+	public static EventExecutor guardedExecutor(EventExecutor executor) {
+		Validate.notNull(executor, "executor is null");
+		if (!RegionThreading.isRegionized()) {
+			return executor;
+		}
+
+		return (listener, event) -> {
+			if (event.isAsynchronous()) {
+				executor.execute(listener, event);
+				return;
+			}
+
+			try {
+				RegionThreading.lock();
+			} catch (IllegalStateException e) {
+				Log.severe("Failed to handle event " + event.getEventName(), e);
+				setCancelled(event, true);
+				return;
+			}
+			try {
+				executor.execute(listener, event);
+			} finally {
+				RegionThreading.unlock();
+			}
 		};
 	}
 

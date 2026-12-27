@@ -119,7 +119,7 @@ public class SlimeShop extends SKLivingShopObject<Slime> {
 	}
 
 	private void applySize() {
-		Slime entity = this.getEntity();
+		Slime entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		// Note: Minecraft will also adjust some of the slime's attributes, but these should not

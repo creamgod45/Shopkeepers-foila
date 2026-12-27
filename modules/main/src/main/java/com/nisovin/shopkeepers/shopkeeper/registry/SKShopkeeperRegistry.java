@@ -4,7 +4,6 @@ import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -12,6 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.bukkit.Bukkit;
@@ -48,6 +50,7 @@ import de.blablubbabc.commons.data.serialization.InvalidDataException;
 import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.util.bukkit.ChunkCoords;
 import de.blablubbabc.commons.util.bukkit.LocationUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.TextUtils;
 import de.blablubbabc.commons.util.java.StringUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
@@ -60,7 +63,7 @@ public class SKShopkeeperRegistry implements ShopkeeperRegistry {
 	// All shopkeepers:
 	private final Map<UUID, AbstractShopkeeper> shopkeepersByUUID = new LinkedHashMap<>();
 	private final Collection<? extends AbstractShopkeeper> allShopkeepersView = Collections.unmodifiableCollection(shopkeepersByUUID.values());
-	private final Map<Integer, AbstractShopkeeper> shopkeepersById = new HashMap<>();
+	private final Map<Integer, AbstractShopkeeper> shopkeepersById = new ConcurrentHashMap<>();
 
 	// TODO Shopkeepers by name TreeMap to speedup name lookups and prefix matching?
 	// TODO TreeMaps for shopkeeper owners by name and uuid to speedup prefix matching?
@@ -205,6 +208,10 @@ public class SKShopkeeperRegistry implements ShopkeeperRegistry {
 			ShopCreationData creationData
 	) throws ShopkeeperCreateException {
 		Validate.notNull(creationData, "creationData is null");
+		if (!RegionThreading.isLockHeld()) {
+			return this.createShopkeeperLocked(creationData);
+		}
+
 		ShopType<?> shopType = creationData.getShopType();
 		assert shopType != null;
 		Validate.isTrue(shopType instanceof AbstractShopType,
@@ -228,6 +235,25 @@ public class SKShopkeeperRegistry implements ShopkeeperRegistry {
 
 		// Add the shopkeeper to the registry and spawn it:
 		this.addShopkeeper(shopkeeper, ShopkeeperAddedEvent.Cause.CREATED);
+		return shopkeeper;
+	}
+
+	// On regionized servers, other plugins might create shopkeepers without holding the plugin lock.
+	private AbstractShopkeeper createShopkeeperLocked(
+			ShopCreationData creationData
+	) throws ShopkeeperCreateException {
+		var exception = new AtomicReference<@Nullable ShopkeeperCreateException>();
+		AbstractShopkeeper shopkeeper = RegionThreading.<@Nullable AbstractShopkeeper>call(() -> {
+			try {
+				return this.createShopkeeper(creationData);
+			} catch (ShopkeeperCreateException e) {
+				exception.set(e);
+				return null;
+			}
+		});
+		if (shopkeeper == null) {
+			throw Unsafe.assertNonNull(exception.get());
+		}
 		return shopkeeper;
 	}
 
@@ -432,8 +458,10 @@ public class SKShopkeeperRegistry implements ShopkeeperRegistry {
 
 	public void deleteShopkeeper(AbstractShopkeeper shopkeeper) {
 		Validate.notNull(shopkeeper, "shopkeeper is null");
-		Validate.isTrue(shopkeeper.isValid(), "shopkeeper is invalid");
-		this.removeShopkeeper(shopkeeper, ShopkeeperRemoveEvent.Cause.DELETE);
+		RegionThreading.run(() -> {
+			Validate.isTrue(shopkeeper.isValid(), "shopkeeper is invalid");
+			this.removeShopkeeper(shopkeeper, ShopkeeperRemoveEvent.Cause.DELETE);
+		});
 	}
 
 	public void deleteAllShopkeepers() {
@@ -442,19 +470,34 @@ public class SKShopkeeperRegistry implements ShopkeeperRegistry {
 
 	///// QUERYING
 
+	// On regionized servers, other plugins might query the registry without holding the plugin
+	// lock: We return a snapshot in this case.
+	private static <T> Collection<? extends T> query(
+			Supplier<? extends Collection<? extends T>> query
+	) {
+		if (RegionThreading.isLockHeld()) {
+			return query.get();
+		}
+		return RegionThreading.<Collection<? extends T>>call(
+				() -> Collections.unmodifiableList(new ArrayList<>(query.get()))
+		);
+	}
+
 	@Override
 	public Collection<? extends AbstractShopkeeper> getAllShopkeepers() {
-		return allShopkeepersView;
+		return query(() -> allShopkeepersView);
 	}
 
 	@Override
 	public Collection<? extends AbstractShopkeeper> getVirtualShopkeepers() {
-		return virtualShopkeepersView;
+		return query(() -> virtualShopkeepersView);
 	}
 
 	@Override
 	public @Nullable AbstractShopkeeper getShopkeeperByUniqueId(UUID shopkeeperUniqueId) {
-		return shopkeepersByUUID.get(shopkeeperUniqueId);
+		return RegionThreading.<@Nullable AbstractShopkeeper>call(
+				() -> shopkeepersByUUID.get(shopkeeperUniqueId)
+		);
 	}
 
 	@Override
@@ -466,7 +509,7 @@ public class SKShopkeeperRegistry implements ShopkeeperRegistry {
 
 	@Override
 	public Collection<? extends AbstractPlayerShopkeeper> getAllPlayerShopkeepers() {
-		return allPlayerShopkeepersView;
+		return query(() -> allPlayerShopkeepersView);
 	}
 
 	@Override
@@ -476,7 +519,7 @@ public class SKShopkeeperRegistry implements ShopkeeperRegistry {
 		Validate.notNull(ownerUUID, "ownerUUID is null");
 		// TODO Improve? Maybe keep an index of player shops? Or even index by owner?
 		// Note: Already unmodifiable.
-		return new AbstractSet<AbstractPlayerShopkeeper>() {
+		var ownerShopkeepersView = new AbstractSet<AbstractPlayerShopkeeper>() {
 			private Stream<? extends AbstractPlayerShopkeeper> createStream() {
 				return allPlayerShopkeepersView.stream()
 						.filter(shopkeeper -> shopkeeper.isOwner(ownerUUID));
@@ -500,6 +543,7 @@ public class SKShopkeeperRegistry implements ShopkeeperRegistry {
 				return this.createStream().mapToInt(shopkeeper -> 1).sum();
 			}
 		};
+		return query(() -> ownerShopkeepersView);
 	}
 
 	// BY NAME
@@ -544,20 +588,34 @@ public class SKShopkeeperRegistry implements ShopkeeperRegistry {
 
 	@Override
 	public Collection<? extends String> getWorldsWithShopkeepers() {
-		return chunkMap.getWorldsWithShopkeepers();
+		return query(chunkMap::getWorldsWithShopkeepers);
 	}
 
 	@Override
 	public Collection<? extends AbstractShopkeeper> getShopkeepersInWorld(String worldName) {
-		WorldShopkeepers worldShopkeepers = chunkMap.getWorldShopkeepers(worldName);
-		if (worldShopkeepers == null) return Collections.emptySet();
-		return worldShopkeepers.getShopkeepers();
+		return query(() -> {
+			WorldShopkeepers worldShopkeepers = chunkMap.getWorldShopkeepers(worldName);
+			if (worldShopkeepers == null) return Collections.emptySet();
+			return worldShopkeepers.getShopkeepers();
+		});
 	}
 
 	@Override
 	public Map<? extends SKChunkCoords, ? extends Collection<? extends AbstractShopkeeper>> getShopkeepersByChunks(
 			String worldName
 	) {
+		if (!RegionThreading.isLockHeld()) {
+			// Snapshot:
+			return RegionThreading.call(() -> {
+				Map<SKChunkCoords, Collection<? extends AbstractShopkeeper>> snapshot
+						= new LinkedHashMap<>();
+				this.getShopkeepersByChunks(worldName).forEach((chunkCoords, shopkeepers) -> {
+					snapshot.put(chunkCoords, new ArrayList<>(shopkeepers));
+				});
+				return Collections.unmodifiableMap(snapshot);
+			});
+		}
+
 		WorldShopkeepers worldShopkeepers = chunkMap.getWorldShopkeepers(worldName);
 		if (worldShopkeepers == null) {
 			return Collections.emptyMap();
@@ -569,7 +627,7 @@ public class SKShopkeeperRegistry implements ShopkeeperRegistry {
 
 	@Override
 	public Collection<? extends SKChunkCoords> getActiveChunks(String worldName) {
-		return activeChunkQueries.getActiveChunks(worldName);
+		return query(() -> activeChunkQueries.getActiveChunks(worldName));
 	}
 
 	@Override
@@ -579,19 +637,19 @@ public class SKShopkeeperRegistry implements ShopkeeperRegistry {
 	}
 
 	public boolean isChunkActive(ChunkCoords chunkCoords) {
-		return chunkActivator.isChunkActive(chunkCoords);
+		return RegionThreading.call(() -> chunkActivator.isChunkActive(chunkCoords));
 	}
 
 	// Note: This are the shopkeepers in active chunks. The shopkeepers might not necessarily be
 	// spawned yet.
 	@Override
 	public Collection<? extends AbstractShopkeeper> getActiveShopkeepers() {
-		return activeChunkQueries.getShopkeepersInActiveChunks();
+		return query(activeChunkQueries::getShopkeepersInActiveChunks);
 	}
 
 	@Override
 	public Collection<? extends AbstractShopkeeper> getActiveShopkeepers(String worldName) {
-		return activeChunkQueries.getShopkeepersInActiveChunks(worldName);
+		return query(() -> activeChunkQueries.getShopkeepersInActiveChunks(worldName));
 	}
 
 	// BY CHUNK
@@ -607,9 +665,11 @@ public class SKShopkeeperRegistry implements ShopkeeperRegistry {
 
 	public Collection<? extends AbstractShopkeeper> getShopkeepersInChunk(ChunkCoords chunkCoords) {
 		Validate.notNull(chunkCoords, "chunkCoords is null");
-		ChunkShopkeepers chunkShopkeepers = chunkMap.getChunkShopkeepers(chunkCoords);
-		if (chunkShopkeepers == null) return Collections.emptySet();
-		return chunkShopkeepers.getShopkeepers();
+		return query(() -> {
+			ChunkShopkeepers chunkShopkeepers = chunkMap.getChunkShopkeepers(chunkCoords);
+			if (chunkShopkeepers == null) return Collections.emptySet();
+			return chunkShopkeepers.getShopkeepers();
+		});
 	}
 
 	public Collection<? extends AbstractShopkeeper> getShopkeepersInChunkSnapshot(

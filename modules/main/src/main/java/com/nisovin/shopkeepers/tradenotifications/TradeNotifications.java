@@ -30,6 +30,7 @@ import com.nisovin.shopkeepers.util.trading.TradeMerger.MergeMode;
 import de.blablubbabc.commons.text.ClickEventText.Action;
 import de.blablubbabc.commons.text.Text;
 import de.blablubbabc.commons.text.util.TextHelpers;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.bukkit.PermissionUtils;
 import de.blablubbabc.commons.util.inventory.ItemUtils;
 import de.blablubbabc.commons.util.inventory.UnmodifiableItemStack;
@@ -196,7 +197,7 @@ public class TradeNotifications implements Listener {
 		this.enabled = (Settings.notifyPlayersAboutTrades || Settings.notifyShopMembersAboutTrades);
 		if (!enabled) return;
 
-		Bukkit.getPluginManager().registerEvents(this, plugin);
+		EventUtils.registerEvents(this, plugin);
 		userPreferences.onEnable();
 		tradeMerger.onEnable();
 	}

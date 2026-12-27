@@ -7,6 +7,7 @@ import com.nisovin.shopkeepers.api.ui.UISession;
 import com.nisovin.shopkeepers.shopkeeper.AbstractShopkeeper;
 
 import de.blablubbabc.commons.ui.View;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.java.Validate;
 
 /**
@@ -55,12 +56,12 @@ public final class SKUISession implements UISession {
 
 	@Override
 	public void deactivateUI() {
-		view.deactivateUI();
+		RegionThreading.run(view::deactivateUI);
 	}
 
 	@Override
 	public void activateUI() {
-		view.activateUI();
+		RegionThreading.run(view::activateUI);
 	}
 
 	@Override
@@ -70,32 +71,32 @@ public final class SKUISession implements UISession {
 
 	@Override
 	public void close() {
-		view.close();
+		RegionThreading.run(view::close);
 	}
 
 	@Override
 	public void closeDelayed() {
-		view.closeDelayed();
+		RegionThreading.run(view::closeDelayed);
 	}
 
 	@Override
 	public void closeDelayedAndRunTask(@Nullable Runnable task) {
-		view.closeDelayedAndRunTask(task);
+		RegionThreading.run(() -> view.closeDelayedAndRunTask(task));
 	}
 
 	@Override
 	public void abort() {
-		view.abort();
+		RegionThreading.run(view::abort);
 	}
 
 	@Override
 	public void abortDelayed() {
-		view.abortDelayed();
+		RegionThreading.run(view::abortDelayed);
 	}
 
 	@Override
 	public void abortDelayedAndRunTask(@Nullable Runnable task) {
-		view.abortDelayedAndRunTask(task);
+		RegionThreading.run(() -> view.abortDelayedAndRunTask(task));
 	}
 
 	@Override

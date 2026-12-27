@@ -1,11 +1,10 @@
 package com.nisovin.shopkeepers.shopobjects.block.base;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
-import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -37,6 +36,7 @@ import de.blablubbabc.commons.util.bukkit.BlockLocation;
 import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.bukkit.MutableBlockLocation;
 import de.blablubbabc.commons.util.bukkit.TextUtils;
+import de.blablubbabc.commons.util.bukkit.Unguarded;
 import de.blablubbabc.commons.util.interaction.InteractionUtils;
 import de.blablubbabc.commons.util.interaction.TestPlayerInteractEvent;
 import de.blablubbabc.commons.util.java.Unsafe;
@@ -57,7 +57,9 @@ class BaseBlockShopListener implements Listener {
 			= Stream.concat(Stream.of(BlockFace.SELF), BlockFaceUtils.getBlockSides().stream())
 					.toArray(length -> new @NonNull BlockFace[length]);
 
-	private static final MutableBlockLocation SHARED_BLOCK_LOCATION = new MutableBlockLocation();
+	// Separate per thread: On regionized servers, the block physics are processed by different threads.
+	private static final ThreadLocal<MutableBlockLocation> SHARED_BLOCK_LOCATION
+			= ThreadLocal.withInitial(MutableBlockLocation::new);
 
 	private final SKShopkeepersPlugin plugin;
 	private final BaseBlockShops baseBlockShops;
@@ -73,7 +75,8 @@ class BaseBlockShopListener implements Listener {
 	// location. E.g. the number of block shopkeepers, but tickets can also be added for other
 	// purposes. When this number reaches zero, the map entry is removed and block physics are no
 	// longer cancelled for the location.
-	private final Map<BlockLocation, Integer> cancelledBlockPhysics = new HashMap<>();
+	// Concurrent: On regionized servers, this is accessed without holding the plugin lock.
+	private final Map<BlockLocation, Integer> cancelledBlockPhysics = new ConcurrentHashMap<>();
 
 	BaseBlockShopListener(SKShopkeepersPlugin plugin, BaseBlockShops blockShops) {
 		this.plugin = plugin;
@@ -82,7 +85,7 @@ class BaseBlockShopListener implements Listener {
 	}
 
 	void onEnable() {
-		Bukkit.getPluginManager().registerEvents(this, plugin);
+		EventUtils.registerEvents(this, plugin);
 		// Ensure that our interact event handler is always executed first, even after plugin
 		// reloads:
 		// In order to not change the order among the already registered event handlers of our own
@@ -95,13 +98,13 @@ class BaseBlockShopListener implements Listener {
 	}
 
 	void addBlockPhysicsCancellation(Block block) {
-		var blockLocation = SHARED_BLOCK_LOCATION;
+		var blockLocation = SHARED_BLOCK_LOCATION.get();
 		blockLocation.set(block);
 		this.addBlockPhysicsCancellation(blockLocation);
 	}
 
 	void removeBlockPhysicsCancellation(Block block) {
-		var blockLocation = SHARED_BLOCK_LOCATION;
+		var blockLocation = SHARED_BLOCK_LOCATION.get();
 		blockLocation.set(block);
 		this.removeBlockPhysicsCancellation(blockLocation);
 	}
@@ -262,6 +265,7 @@ class BaseBlockShopListener implements Listener {
 	}
 
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onBlockPlace(BlockPlaceEvent event) {
 		Block block = event.getBlock();
 		if (baseBlockShops.isBaseBlockShop(block)) {
@@ -270,6 +274,7 @@ class BaseBlockShopListener implements Listener {
 	}
 
 	@EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+	@Unguarded
 	void onBlockPhysics(BlockPhysicsEvent event) {
 		Block block = event.getBlock();
 		World world = block.getWorld();
@@ -278,8 +283,8 @@ class BaseBlockShopListener implements Listener {
 		int blockY = block.getY();
 		int blockZ = block.getZ();
 
-		var blockLocation = SHARED_BLOCK_LOCATION;
-		SHARED_BLOCK_LOCATION.set(worldName, blockX, blockY, blockZ);
+		var blockLocation = SHARED_BLOCK_LOCATION.get();
+		blockLocation.set(worldName, blockX, blockY, blockZ);
 
 		if (cancelledBlockPhysics.containsKey(blockLocation)) {
 			event.setCancelled(true);

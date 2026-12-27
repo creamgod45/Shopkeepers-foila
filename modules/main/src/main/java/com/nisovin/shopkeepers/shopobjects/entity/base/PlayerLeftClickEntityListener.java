@@ -23,6 +23,7 @@ import com.nisovin.shopkeepers.config.Settings;
 import com.nisovin.shopkeepers.paper.PaperCompat;
 
 import de.blablubbabc.commons.util.bukkit.EntityUtils;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.java.Validate;
 
 /**
@@ -65,7 +66,7 @@ class PlayerLeftClickEntityListener implements Listener {
 	void onEnable() {
 		// Paper: Uses a different mechanism to detect left clicks.
 		if (Settings.enableLeftClickInteraction && !PaperCompat.hasProvider()) {
-			Bukkit.getPluginManager().registerEvents(this, plugin);
+			EventUtils.registerEvents(this, plugin);
 		}
 	}
 

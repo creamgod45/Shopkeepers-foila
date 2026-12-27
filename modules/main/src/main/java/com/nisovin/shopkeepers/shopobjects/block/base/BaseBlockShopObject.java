@@ -17,6 +17,8 @@ import com.nisovin.shopkeepers.shopobjects.ShopkeeperMetadata;
 import com.nisovin.shopkeepers.shopobjects.block.AbstractBlockShopObject;
 
 import de.blablubbabc.commons.logging.Log;
+import de.blablubbabc.commons.util.bukkit.ChunkCoords;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.SchedulerUtils;
 import de.blablubbabc.commons.util.java.CyclicCounter;
 import de.blablubbabc.commons.util.java.RateLimiter;
@@ -103,6 +105,8 @@ public abstract class BaseBlockShopObject extends AbstractBlockShopObject {
 		if (block == null) return false; // Not spawned
 		// The shopkeeper is despawned on chunk unload:
 		assert Unsafe.assertNonNull(shopkeeper.getChunkCoords()).isChunkLoaded();
+		// On regionized servers, the block type can only be checked by the region's thread:
+		if (!RegionThreading.isOwned(block)) return true;
 		if (!this.isValidBlockType(block.getType())) return false; // No longer of the expected type
 		return true;
 	}
@@ -185,6 +189,39 @@ public abstract class BaseBlockShopObject extends AbstractBlockShopObject {
 	protected abstract void updateBlock();
 
 	/**
+	 * Checks if the spawned block can be accessed from the current thread. Otherwise, the given
+	 * update is run later by the thread that ticks the block's region, if the block is still
+	 * spawned then.
+	 * <p>
+	 * Always returns <code>true</code> if the server is not {@link RegionThreading#isRegionized()
+	 * regionized}, or if the block is not spawned currently.
+	 * 
+	 * @param update
+	 *            the update to run later, not <code>null</code>
+	 * @return <code>true</code> if the caller can immediately update the block
+	 */
+	protected final boolean canUpdateBlock(Runnable update) {
+		Block block = this.getBlock();
+		if (block == null || RegionThreading.isOwned(block)) {
+			return true;
+		}
+
+		RegionThreading.runAtChunk(
+				SKShopkeepersPlugin.getInstance(),
+				block.getWorld(),
+				block.getX() >> 4,
+				block.getZ() >> 4,
+				() -> {
+					if (block.equals(this.getBlock())) {
+						update.run();
+					}
+				},
+				1L
+		);
+		return false;
+	}
+
+	/**
 	 * {@link #updateBlock() Updates} the block again after a short 2-tick delay.
 	 * <p>
 	 * This is required when the block was spawned in response to a player's block interaction: If
@@ -207,15 +244,39 @@ public abstract class BaseBlockShopObject extends AbstractBlockShopObject {
 		Block block = this.block;
 		if (block == null) return;
 
-		// Remove the block:
-		block.setType(Material.AIR, false);
 		this.block = null;
 
-		// Cleanup:
-		this.cleanUpBlock(block);
+		// Remove the block:
+		if (RegionThreading.isRegionizedShutdown()) {
+			// We can no longer modify the world: The block is replaced when it is spawned again.
+			this.cleanUpBlock(block);
+		} else if (RegionThreading.isOwned(block)) {
+			this.removeBlock(block);
+		} else if (!ChunkCoords.isChunkLoaded(block.getLocation())) {
+			this.cleanUpBlock(block);
+		} else {
+			// The plugin might already be disabled when the block is removed:
+			ShopkeeperMetadata.remove(block);
+			RegionThreading.cleanUpAt(
+					SKShopkeepersPlugin.getInstance(),
+					block.getLocation(),
+					() -> {
+						// Skip if the block has already been replaced by another block shop:
+						if (!blockShops.isBaseBlockShop(block)) {
+							block.setType(Material.AIR, false);
+						}
+						blockShops.removeBlockPhysicsCancellation(block);
+					}
+			);
+		}
 
 		// Inform about the object id change:
 		this.onIdChanged();
+	}
+
+	private void removeBlock(Block block) {
+		block.setType(Material.AIR, false);
+		this.cleanUpBlock(block);
 	}
 
 	// Any clean up that needs to happen for the block.

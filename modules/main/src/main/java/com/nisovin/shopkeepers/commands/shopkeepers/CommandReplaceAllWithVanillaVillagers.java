@@ -35,6 +35,7 @@ import de.blablubbabc.commons.commands.context.CommandContextView;
 import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.text.util.TextHelpers;
 import de.blablubbabc.commons.util.bukkit.PermissionUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.TextUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
 
@@ -101,52 +102,92 @@ class CommandReplaceAllWithVanillaVillagers extends Command {
 			return;
 		}
 
+		var result = new ReplacementResult(shopkeepers.size());
+		for (AbstractShopkeeper shopkeeper : shopkeepers) {
+			Runnable task = () -> {
+				try {
+					this.replaceWithVillager(sender, shopkeeper, result);
+				} finally {
+					result.remainingShops--;
+					if (result.remainingShops == 0) {
+						this.onShopsReplaced(sender, result);
+					}
+				}
+			};
+
+			var location = shopkeeper.getLocation();
+			if (location == null) {
+				task.run();
+			} else {
+				RegionThreading.loadChunkAndRun(
+						plugin,
+						Unsafe.assertNonNull(location.getWorld()),
+						location.getBlockX() >> 4,
+						location.getBlockZ() >> 4,
+						task
+				);
+			}
+		}
+	}
+
+	private static class ReplacementResult {
+		int remainingShops;
 		int invalidShops = 0;
 		int deletedAdminShopsCount = 0;
 		int deletedPlayerShopsCount = 0;
 		int skippedShopsCount = 0;
-		for (AbstractShopkeeper shopkeeper : shopkeepers) {
-			// Skip the shopkeeper if it no longer exists:
-			if (!shopkeeper.isValid()) {
-				invalidShops++;
-				continue;
-			}
 
-			// Note: No need to call a PlayerDeleteShopkeeperEvent here, or pass the sender player
-			// to shopkeeper.delete(): This action is run by an admin with the intention to
-			// delete/replace all shopkeepers. There is no need to perform additional deletion logic
-			// (e.g. returning shop creation items, etc.).
+		ReplacementResult(int remainingShops) {
+			this.remainingShops = remainingShops;
+		}
+	}
 
-			// Try to spawn a corresponding vanilla villager:
-			// A villager is spawned regardless of the object type (sign, NPC, other mob type,
-			// etc.).
-			if (!this.spawnVanillaVillager(sender, shopkeeper)) {
-				skippedShopsCount++;
-				continue;
-			}
-
-			// Delete the shopkeeper:
-			shopkeeper.delete();
-			if (shopkeeper instanceof PlayerShopkeeper) {
-				deletedPlayerShopsCount++;
-			} else {
-				deletedAdminShopsCount++;
-			}
+	private void replaceWithVillager(
+			CommandSender sender,
+			AbstractShopkeeper shopkeeper,
+			ReplacementResult result
+	) {
+		// Skip the shopkeeper if it no longer exists:
+		if (!shopkeeper.isValid()) {
+			result.invalidShops++;
+			return;
 		}
 
+		// Note: No need to call a PlayerDeleteShopkeeperEvent here, or pass the sender player to
+		// shopkeeper.delete(): This action is run by an admin with the intention to delete/replace
+		// all shopkeepers. There is no need to perform additional deletion logic (e.g. returning
+		// shop creation items, etc.).
+
+		// Try to spawn a corresponding vanilla villager:
+		// A villager is spawned regardless of the object type (sign, NPC, other mob type, etc.).
+		if (!this.spawnVanillaVillager(sender, shopkeeper)) {
+			result.skippedShopsCount++;
+			return;
+		}
+
+		// Delete the shopkeeper:
+		shopkeeper.delete();
+		if (shopkeeper instanceof PlayerShopkeeper) {
+			result.deletedPlayerShopsCount++;
+		} else {
+			result.deletedAdminShopsCount++;
+		}
+	}
+
+	private void onShopsReplaced(CommandSender sender, ReplacementResult result) {
 		// Trigger save:
 		plugin.getShopkeeperStorage().save();
 
 		// Print the result messages:
-		if (invalidShops > 0) {
+		if (result.invalidShops > 0) {
 			TextHelpers.sendMessage(sender, Messages.shopsAlreadyRemoved,
-					"shopsCount", invalidShops
+					"shopsCount", result.invalidShops
 			);
 		}
 		TextHelpers.sendMessage(sender, Messages.allShopsReplacedWithVanillaVillagers,
-				"adminShopsCount", deletedAdminShopsCount,
-				"playerShopsCount", deletedPlayerShopsCount,
-				"skippedShopsCount", skippedShopsCount
+				"adminShopsCount", result.deletedAdminShopsCount,
+				"playerShopsCount", result.deletedPlayerShopsCount,
+				"skippedShopsCount", result.skippedShopsCount
 		);
 	}
 

@@ -12,6 +12,7 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 import de.blablubbabc.commons.text.Text;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
 
@@ -89,7 +90,7 @@ public abstract class BaseCommand extends Command implements CommandExecutor, Ta
 			@NonNull String[] args
 	) {
 		CommandInput input = new CommandInput(sender, this, commandAlias, args);
-		this.handleCommand(input);
+		RegionThreading.run(() -> this.handleCommand(input));
 		// We completely handle the command, including printing usage or help on syntax failure:
 		return true;
 	}
@@ -102,6 +103,6 @@ public abstract class BaseCommand extends Command implements CommandExecutor, Ta
 			@NonNull String[] args
 	) {
 		CommandInput input = new CommandInput(sender, this, commandAlias, args);
-		return Unsafe.cast(this.handleTabCompletion(input));
+		return Unsafe.cast(RegionThreading.call(() -> this.handleTabCompletion(input)));
 	}
 }

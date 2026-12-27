@@ -9,6 +9,8 @@ import com.nisovin.shopkeepers.api.shopobjects.entity.EntityShopObject;
 import com.nisovin.shopkeepers.shopkeeper.AbstractShopkeeper;
 import com.nisovin.shopkeepers.shopobjects.AbstractShopObject;
 
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
+
 public abstract class AbstractEntityShopObject
 		extends AbstractShopObject implements EntityShopObject {
 
@@ -58,7 +60,7 @@ public abstract class AbstractEntityShopObject
 	@Override
 	public @Nullable Location getTickVisualizationParticleLocation() {
 		Entity entity = this.getEntity();
-		if (entity == null) return null;
+		if (entity == null || !RegionThreading.isOwned(entity)) return null;
 		// Return location slightly above the entity:
 		Location entityLocation = entity.getLocation();
 		return entityLocation.add(0.0D, entity.getHeight() + 0.4D, 0.0D);

@@ -2,7 +2,6 @@ package com.nisovin.shopkeepers.shopkeeper.player.trade;
 
 import java.util.Set;
 
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -18,6 +17,7 @@ import com.nisovin.shopkeepers.shopkeeper.player.PlayerShopEditorView;
 import com.nisovin.shopkeepers.ui.UIHelpers;
 
 import de.blablubbabc.commons.ui.UIState;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.inventory.InventoryViewUtils;
 import de.blablubbabc.commons.util.inventory.ItemUtils;
 import de.blablubbabc.commons.util.inventory.UnmodifiableItemStack;
@@ -95,8 +95,9 @@ public class TradingPlayerShopEditorView extends PlayerShopEditorView {
 		cursorClone.setAmount(1);
 		// Replace placeholder item, if this is one:
 		ItemStack cursorFinal = PlaceholderItems.replace(cursorClone);
-		Bukkit.getScheduler().runTask(ShopkeepersPlugin.getInstance(), () -> {
-			if (view.getPlayer().getOpenInventory() != view) return;
+		var player = view.getPlayer();
+		RegionThreading.runForEntity(ShopkeepersPlugin.getInstance(), player, () -> {
+			if (player.getOpenInventory() != view) return;
 
 			Inventory inventory = view.getTopInventory();
 			inventory.setItem(rawSlot, cursorFinal); // This copies the item internally
@@ -104,7 +105,7 @@ public class TradingPlayerShopEditorView extends PlayerShopEditorView {
 			// Update the trade column (replaces empty slot placeholder items if necessary):
 			var layout = this.getLayout();
 			this.updateTradeColumn(inventory, layout.getTradeColumn(rawSlot));
-		});
+		}, 0L);
 	}
 
 	@Override

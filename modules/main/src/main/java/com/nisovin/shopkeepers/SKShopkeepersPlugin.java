@@ -12,7 +12,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
-import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -36,6 +35,7 @@ import com.nisovin.shopkeepers.container.protection.ProtectedContainers;
 import com.nisovin.shopkeepers.container.protection.RemoveShopOnContainerBreak;
 import com.nisovin.shopkeepers.debug.SKDebugOptions;
 import com.nisovin.shopkeepers.debug.trades.TradingCountListener;
+import com.nisovin.shopkeepers.dependencies.citizens.CitizensDependency;
 import com.nisovin.shopkeepers.dependencies.citizens.CitizensUtils;
 import com.nisovin.shopkeepers.dependencies.worldguard.WorldGuardDependency;
 import com.nisovin.shopkeepers.internals.SKApiInternals;
@@ -80,6 +80,8 @@ import de.blablubbabc.commons.input.interaction.InteractionInput;
 import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.text.spigot.SpigotText;
 import de.blablubbabc.commons.ui.UISessionManager;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.SchedulerUtils;
 import de.blablubbabc.commons.util.java.ClassUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
@@ -193,6 +195,9 @@ public class SKShopkeepersPlugin extends JavaPlugin implements InternalShopkeepe
 	);
 
 	private final PluginMetrics pluginMetrics = new PluginMetrics(Unsafe.initialized(this));
+
+	// Only set while the plugin is being reloaded on a regionized server:
+	private @Nullable ReloadGuard reloadGuard = null;
 
 	private boolean outdatedServer = false;
 	private boolean incompatibleServer = false;
@@ -316,6 +321,10 @@ public class SKShopkeepersPlugin extends JavaPlugin implements InternalShopkeepe
 
 	@Override
 	public void onEnable() {
+		RegionThreading.run(this::enable);
+	}
+
+	private void enable() {
 		BlaCommons.onEnable();
 
 		// Plugin instance and API might already have been set during onLoad:
@@ -419,8 +428,7 @@ public class SKShopkeepersPlugin extends JavaPlugin implements InternalShopkeepe
 		removeShopOnContainerBreak.onEnable();
 
 		// Register events:
-		PluginManager pm = Bukkit.getPluginManager();
-		pm.registerEvents(new PlayerJoinQuitListener(this), this);
+		EventUtils.registerEvents(new PlayerJoinQuitListener(this), this);
 		new TradingCountListener(this).onEnable();
 
 		// DEFAULT SHOP OBJECT TYPES
@@ -435,7 +443,12 @@ public class SKShopkeepersPlugin extends JavaPlugin implements InternalShopkeepe
 		livingShops.onEnable();
 
 		// Enable citizens shops:
-		citizensShops.onEnable();
+		if (!RegionThreading.isRegionized()) {
+			citizensShops.onEnable();
+		} else if (Settings.enableCitizenShops && CitizensDependency.isPluginEnabled()) {
+			Log.warning("Citizens shops are not supported on Folia servers! They will not be "
+					+ "available, but their data is kept.");
+		}
 
 		// -----
 
@@ -497,7 +510,10 @@ public class SKShopkeepersPlugin extends JavaPlugin implements InternalShopkeepe
 		shopkeeperStorage.saveIfDirty();
 
 		// Plugin metrics:
-		pluginMetrics.onEnable();
+		// Not supported on regionized servers, because it relies on the Bukkit scheduler.
+		if (!RegionThreading.isRegionized()) {
+			pluginMetrics.onEnable();
+		}
 
 		// Event debugger:
 		eventDebugger.onEnable();
@@ -512,6 +528,10 @@ public class SKShopkeepersPlugin extends JavaPlugin implements InternalShopkeepe
 				this.getLogger()
 		);
 
+		RegionThreading.run(this::disable);
+	}
+
+	private void disable() {
 		// Close all UIs:
 		uiRegistry.abortUISessions();
 
@@ -595,7 +615,10 @@ public class SKShopkeepersPlugin extends JavaPlugin implements InternalShopkeepe
 		}
 
 		HandlerList.unregisterAll(this);
-		Bukkit.getScheduler().cancelTasks(this);
+		if (reloadGuard != null) {
+			reloadGuard.register();
+		}
+		RegionThreading.cancelTasks(this);
 
 		InternalShopkeepersAPI.disable();
 		plugin = null;
@@ -607,8 +630,23 @@ public class SKShopkeepersPlugin extends JavaPlugin implements InternalShopkeepe
 	 * Reloads the plugin.
 	 */
 	public void reload() {
-		this.onDisable();
-		this.onEnable();
+		if (!RegionThreading.isRegionized()) {
+			this.onDisable();
+			this.onEnable();
+			return;
+		}
+
+		RegionThreading.run(() -> {
+			var guard = new ReloadGuard(this);
+			reloadGuard = guard;
+			try {
+				this.onDisable();
+				this.onEnable();
+			} finally {
+				reloadGuard = null;
+				guard.unregister();
+			}
+		});
 	}
 
 	// PLAYER JOINING AND QUITTING
@@ -838,7 +876,9 @@ public class SKShopkeepersPlugin extends JavaPlugin implements InternalShopkeepe
 						+ rawShopType.getClass().getName());
 		AbstractShopType<?> shopType = (AbstractShopType<?>) rawShopType;
 		// Forward to shop type:
-		return shopType.handleShopkeeperCreation(shopCreationData);
+		return RegionThreading.<@Nullable AbstractShopkeeper>call(
+				() -> shopType.handleShopkeeperCreation(shopCreationData)
+		);
 	}
 
 	// PLAYER SHOPS

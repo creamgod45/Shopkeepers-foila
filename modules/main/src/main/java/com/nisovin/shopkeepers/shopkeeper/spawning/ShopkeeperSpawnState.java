@@ -11,6 +11,8 @@ public final class ShopkeeperSpawnState extends Component {
 		DESPAWNED,
 		SPAWNED,
 		QUEUED,
+		// Waiting to be spawned by the thread that ticks the shopkeeper's region:
+		PENDING_REGION_SPAWN,
 		PENDING_WORLD_SAVE_RESPAWN,
 		SPAWNING,
 		DESPAWNING
@@ -49,6 +51,7 @@ public final class ShopkeeperSpawnState extends Component {
 	public boolean isSpawningScheduled() {
 		switch (state) {
 		case QUEUED:
+		case PENDING_REGION_SPAWN:
 		case PENDING_WORLD_SAVE_RESPAWN:
 		case SPAWNING:
 			return true;

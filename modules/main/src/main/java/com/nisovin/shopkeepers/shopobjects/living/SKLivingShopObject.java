@@ -290,7 +290,7 @@ public class SKLivingShopObject<E extends LivingEntity>
 	}
 
 	private void updatePotionEffects() {
-		@Nullable E entity = this.getEntity();
+		@Nullable E entity = this.getEntityForUpdate();
 		if (entity == null) return;
 
 		Collection<? extends PotionEffect> defaultPotionEffects = this.getDefaultPotionEffects();
@@ -411,7 +411,7 @@ public class SKLivingShopObject<E extends LivingEntity>
 	}
 
 	private void applyEquipment() {
-		@Nullable E entity = this.getEntity();
+		@Nullable E entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		@Nullable EntityEquipment entityEquipment = entity.getEquipment();

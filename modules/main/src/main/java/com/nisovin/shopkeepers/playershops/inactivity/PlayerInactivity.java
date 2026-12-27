@@ -1,6 +1,5 @@
 package com.nisovin.shopkeepers.playershops.inactivity;
 
-import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -8,6 +7,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import com.nisovin.shopkeepers.SKShopkeepersPlugin;
 import com.nisovin.shopkeepers.config.Settings;
 
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.Ticks;
 import de.blablubbabc.commons.util.java.Validate;
 
@@ -66,7 +66,7 @@ public class PlayerInactivity {
 			this.stop(); // Stop the task if it is already running
 
 			// The task runs once shortly after start, and then periodically in large intervals:
-			task = Bukkit.getScheduler().runTaskTimer(plugin, this, 5L, INTERVAL_TICKS);
+			task = RegionThreading.runGlobalTimer(plugin, this, 5L, INTERVAL_TICKS);
 		}
 
 		public void stop() {

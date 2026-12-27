@@ -3,7 +3,6 @@ package com.nisovin.shopkeepers.shopobjects.living.types.villager;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
@@ -32,6 +31,7 @@ import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.ui.UISessionManager;
 import de.blablubbabc.commons.ui.View;
 import de.blablubbabc.commons.util.bukkit.LocationUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.Ticks;
 import de.blablubbabc.commons.util.inventory.ItemUtils;
 import de.blablubbabc.commons.util.java.MathUtils;
@@ -68,6 +68,7 @@ public class VillagerSounds extends TradingListener {
 
 	private long lastSoundNanos = System.nanoTime();
 	private @Nullable BukkitTask tradeInteractionTask = null;
+	private @Nullable View tradeInteractionView = null;
 
 	public VillagerSounds(SKLivingShopObject<? extends AbstractVillager> shopObject) {
 		Validate.notNull(shopObject, "shopObject is null");
@@ -130,7 +131,9 @@ public class VillagerSounds extends TradingListener {
 	 * @return the villager entity, or <code>null</code> if the villager is not spawned currently.
 	 */
 	private @Nullable AbstractVillager getVillager() {
-		return (AbstractVillager) shopObject.getEntity(); // Null if not spawned
+		var villager = (AbstractVillager) shopObject.getEntity(); // Null if not spawned
+		// The trading player might be located in another region:
+		return (villager != null && RegionThreading.isOwned(villager)) ? villager : null;
 	}
 
 	private boolean isTradingPlayerCloseToVillager(
@@ -229,13 +232,18 @@ public class VillagerSounds extends TradingListener {
 	}
 
 	private void onTradeInteraction(View view) {
-		if (tradeInteractionTask != null) {
+		if (tradeInteractionTask != null
+				&& tradeInteractionView != null && tradeInteractionView.isValid()) {
 			// We are already about to process another inventory interaction.
 			return;
 		}
-		tradeInteractionTask = Bukkit.getScheduler().runTask(
+
+		tradeInteractionView = view;
+		tradeInteractionTask = RegionThreading.runForEntity(
 				SKShopkeepersPlugin.getInstance(),
-				new ProcessTradeInteractionTask(view)
+				view.getPlayer(),
+				new ProcessTradeInteractionTask(view),
+				0L
 		);
 	}
 
@@ -251,6 +259,7 @@ public class VillagerSounds extends TradingListener {
 		@Override
 		public void run() {
 			tradeInteractionTask = null; // Reset the task
+			tradeInteractionView = null;
 			if (!view.isValid()) return; // The UI session is no longer valid
 
 			onPostTradeInteraction(view);

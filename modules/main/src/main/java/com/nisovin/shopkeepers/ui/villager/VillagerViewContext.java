@@ -6,6 +6,7 @@ import com.nisovin.shopkeepers.lang.Messages;
 
 import de.blablubbabc.commons.text.Text;
 import de.blablubbabc.commons.ui.ViewContext;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.java.Validate;
 
 public class VillagerViewContext implements ViewContext {
@@ -29,7 +30,8 @@ public class VillagerViewContext implements ViewContext {
 
 	@Override
 	public boolean isValid() {
-		return villager.isValid();
+		// The villager might be located in a different region than the player:
+		return RegionThreading.isOwned(villager) && villager.isValid();
 	}
 
 	@Override

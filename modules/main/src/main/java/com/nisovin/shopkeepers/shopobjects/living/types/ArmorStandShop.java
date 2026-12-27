@@ -115,7 +115,7 @@ public class ArmorStandShop extends SKLivingShopObject<ArmorStand> {
 	}
 
 	private void applyBasePlate() {
-		ArmorStand entity = this.getEntity();
+		ArmorStand entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setBasePlate(this.hasBasePlate());
@@ -165,7 +165,7 @@ public class ArmorStandShop extends SKLivingShopObject<ArmorStand> {
 	}
 
 	private void applyShowArms() {
-		ArmorStand entity = this.getEntity();
+		ArmorStand entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setArms(this.isShowArms());
@@ -215,7 +215,7 @@ public class ArmorStandShop extends SKLivingShopObject<ArmorStand> {
 	}
 
 	private void applySmall() {
-		ArmorStand entity = this.getEntity();
+		ArmorStand entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setSmall(this.isSmall());

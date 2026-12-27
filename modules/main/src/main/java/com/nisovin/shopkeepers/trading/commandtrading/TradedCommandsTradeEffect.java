@@ -4,11 +4,13 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
+import com.nisovin.shopkeepers.SKShopkeepersPlugin;
 import com.nisovin.shopkeepers.api.events.ShopkeeperTradeEvent;
 import com.nisovin.shopkeepers.api.shopkeeper.Shopkeeper;
 import com.nisovin.shopkeepers.api.trading.TradeEffect;
 
 import de.blablubbabc.commons.logging.Log;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.java.StringUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
 
@@ -66,6 +68,18 @@ public class TradedCommandsTradeEffect implements TradeEffect {
 
 		// Dispatch the command:
 		Log.debug("Dispatching " + count + "x traded command \"" + preparedCommand + "\"");
+		if (RegionThreading.isRegionized()) {
+			// Console commands can only be executed by the global region:
+			RegionThreading.runGlobalUnlocked(
+					SKShopkeepersPlugin.getInstance(),
+					() -> dispatchCommand(preparedCommand, count)
+			);
+		} else {
+			dispatchCommand(preparedCommand, count);
+		}
+	}
+
+	private static void dispatchCommand(String preparedCommand, int count) {
 		for (int i = 0; i < count; i++) {
 			try {
 				Bukkit.dispatchCommand(Bukkit.getConsoleSender(), preparedCommand);

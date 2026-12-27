@@ -91,7 +91,7 @@ public class SKEndCrystalShop extends BaseEntityShopObject<EnderCrystal>
 	}
 
 	private void applyShowBottom() {
-		EnderCrystal entity = this.getEntity();
+		EnderCrystal entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setShowingBottom(this.isShowBottom());

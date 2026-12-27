@@ -1,6 +1,5 @@
 package com.nisovin.shopkeepers.paper;
 
-import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -11,6 +10,7 @@ import com.nisovin.shopkeepers.SKShopkeepersPlugin;
 import com.nisovin.shopkeepers.api.shopkeeper.ShopkeeperRegistry;
 import com.nisovin.shopkeepers.compat.Compat;
 
+import de.blablubbabc.commons.util.bukkit.EventUtils;
 import de.blablubbabc.commons.util.java.Validate;
 
 /**
@@ -34,7 +34,7 @@ class PaperEntityZapListener implements Listener {
 		// In newer Paper versions, we handle the EntityZapEvent instead of the deprecated
 		// PigZapEvent:
 		if (!Compat.getProvider().isHandlePigZapEvent()) {
-			Bukkit.getPluginManager().registerEvents(this, plugin);
+			EventUtils.registerEvents(this, plugin);
 		}
 	}
 

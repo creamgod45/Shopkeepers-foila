@@ -87,7 +87,7 @@ public class SittableShop<E extends Ageable & Sittable> extends BabyableShop<E> 
 	}
 
 	private void applySitting() {
-		Sittable entity = this.getEntity();
+		Sittable entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setSitting(this.isSitting());

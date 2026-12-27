@@ -420,6 +420,7 @@ button-add-shop-container: "&aAdd container"
 button-add-shop-container-lore: []
 
 shop-container-missing: "&7The container is currently missing."
+shop-container-not-accessible: "&7You are too far away from the containers of this shop."
 click-shop-container-to-add: "&aPlease right-click a container to add it to the shop.\n  &aLeft-click to abort."
 container-selection-aborted: "&7Container selection aborted."
 shop-container-added: "&aContainer added: &e{container_x}, {container_y}, {container_z}"

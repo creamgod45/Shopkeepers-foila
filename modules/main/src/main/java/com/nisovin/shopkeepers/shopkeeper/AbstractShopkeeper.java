@@ -85,6 +85,7 @@ import de.blablubbabc.commons.util.bukkit.ChunkCoords;
 import de.blablubbabc.commons.util.bukkit.ColorUtils;
 import de.blablubbabc.commons.util.bukkit.LocationUtils;
 import de.blablubbabc.commons.util.bukkit.PermissionUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.TextUtils;
 import de.blablubbabc.commons.util.java.StringUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
@@ -589,6 +590,11 @@ public abstract class AbstractShopkeeper implements Shopkeeper {
 	 * is stored by the storage.
 	 */
 	public final void markDirty() {
+		if (!RegionThreading.isLockHeld()) {
+			RegionThreading.run(this::markDirty);
+			return;
+		}
+
 		if (Debug.isDebugging(SKDebugOptions.SHOPKEEPER_DIRTY)) {
 			Log.info(this.getLogPrefix() + "Marked dirty.", new Exception("stacktrace"));
 		}
@@ -1143,6 +1149,10 @@ public abstract class AbstractShopkeeper implements Shopkeeper {
 	@Override
 	public final void teleport(Location location, @Nullable BlockFace attachedBlockFace) {
 		Validate.notNull(location, "location is null");
+		if (!RegionThreading.isLockHeld()) {
+			RegionThreading.run(() -> this.teleport(location, attachedBlockFace));
+			return;
+		}
 
 		boolean spawned = shopObject.isSpawned();
 
@@ -1706,7 +1716,9 @@ public abstract class AbstractShopkeeper implements Shopkeeper {
 			return false;
 		}
 
-		return UISessionManager.getInstance().requestUI(viewProvider, player, uiState);
+		return RegionThreading.call(
+				() -> UISessionManager.getInstance().requestUI(viewProvider, player, uiState)
+		);
 	}
 
 	/**

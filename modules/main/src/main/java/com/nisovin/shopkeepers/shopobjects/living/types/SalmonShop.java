@@ -92,7 +92,7 @@ public class SalmonShop extends SKLivingShopObject<Salmon> {
 	}
 
 	private void applyVariant() {
-		Salmon entity = this.getEntity();
+		Salmon entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setVariant(this.getVariant());

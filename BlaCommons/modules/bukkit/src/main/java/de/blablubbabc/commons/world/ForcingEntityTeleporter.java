@@ -2,7 +2,6 @@ package de.blablubbabc.commons.world;
 
 import java.util.UUID;
 
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.EventHandler;
@@ -14,6 +13,10 @@ import org.bukkit.plugin.Plugin;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 import de.blablubbabc.commons.logging.Log;
+import de.blablubbabc.commons.paper.FoliaRegions;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
+import de.blablubbabc.commons.util.bukkit.Unguarded;
 
 /**
  * Tries to force an entity teleport, bypassing all other plugins (including this plugin).
@@ -37,7 +40,7 @@ public class ForcingEntityTeleporter implements Listener {
 	}
 
 	public void onEnable() {
-		Bukkit.getPluginManager().registerEvents(this, plugin);
+		EventUtils.registerEvents(this, plugin);
 	}
 
 	public void onDisable() {
@@ -48,7 +51,10 @@ public class ForcingEntityTeleporter implements Listener {
 	}
 
 	@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+	@Unguarded
 	void onEntityTeleport(EntityTeleportEvent event) {
+		// Entities that we teleport ourselves are teleported while holding the plugin lock:
+		if (!RegionThreading.isLockHeld()) return;
 		if (nextTeleportEntityUuid == null) return;
 		if (this.matchesForcedEntityTeleport(event)) {
 			event.setCancelled(false);
@@ -71,6 +77,9 @@ public class ForcingEntityTeleporter implements Listener {
 	/**
 	 * Teleports the given entity to the given location, trying to bypass any plugins that cancel or
 	 * modify any corresponding {@link EntityTeleportEvent}.
+	 * <p>
+	 * On {@link RegionThreading#isRegionized() regionized servers}, this fails if the entity or the
+	 * destination are not located in the region that is ticked by the current thread.
 	 * 
 	 * @param entity
 	 *            the entity to teleport
@@ -79,14 +88,24 @@ public class ForcingEntityTeleporter implements Listener {
 	 * @return the result of the teleport
 	 */
 	public boolean teleport(Entity entity, Location toLocation) {
-		this.nextTeleportEntityUuid = entity.getUniqueId();
-		this.toLocation = toLocation;
+		boolean result;
+		if (RegionThreading.isRegionized()) {
+			// Regionized servers only support asynchronous teleports, which do not trigger any
+			// events. Teleports within the same region complete immediately.
+			result = FoliaRegions.teleportWithinRegion(entity, toLocation);
+			if (!result) {
+				return false;
+			}
+		} else {
+			this.nextTeleportEntityUuid = entity.getUniqueId();
+			this.toLocation = toLocation;
 
-		boolean result = entity.teleport(toLocation);
+			result = entity.teleport(toLocation);
 
-		// This reset is required if the teleport did not actually trigger an event (e.g. on Spigot
-		// instead of Paper servers):
-		this.resetForcedEntityTeleport();
+			// This reset is required if the teleport did not actually trigger an event (e.g. on
+			// Spigot instead of Paper servers):
+			this.resetForcedEntityTeleport();
+		}
 
 		// MC-44654: For some entities (e.g. end crystals), the server does not automatically send
 		// an update packet to the client when their position changes. We force the client-side

@@ -26,6 +26,9 @@ import com.nisovin.shopkeepers.shopobjects.AbstractShopObjectType;
 
 import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.util.bukkit.ChunkCoords;
+import de.blablubbabc.commons.util.bukkit.EventUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
+import de.blablubbabc.commons.util.bukkit.SchedulerUtils;
 import de.blablubbabc.commons.util.bukkit.TextUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
@@ -87,7 +90,7 @@ public class ShopkeeperSpawner {
 		);
 		this.spawnQueue = new ShopkeeperSpawnQueue(
 				plugin,
-				Unsafe.initialized(this)::doSpawnShopkeeper
+				Unsafe.initialized(this)::spawnInRegion
 		);
 	}
 
@@ -95,9 +98,9 @@ public class ShopkeeperSpawner {
 		// Start the spawn queue:
 		spawnQueue.start();
 
-		Bukkit.getPluginManager().registerEvents(listener, plugin);
+		EventUtils.registerEvents(listener, plugin);
 
-		Bukkit.getScheduler().runTaskLater(plugin, new CheckUnspawnableShopkeepersTask(), 5L);
+		SchedulerUtils.runTaskLaterOrOmit(plugin, new CheckUnspawnableShopkeepersTask(), 5L);
 	}
 
 	private class CheckUnspawnableShopkeepersTask implements Runnable {
@@ -313,11 +316,7 @@ public class ShopkeeperSpawner {
 		if (spawnImmediately) {
 			// This also updates the shopkeeper's spawn state if necessary (remove from spawn queue,
 			// etc.):
-			if (this.doSpawnShopkeeper(shopkeeper)) {
-				return SpawnResult.SPAWNED;
-			} else {
-				return SpawnResult.SPAWNING_FAILED;
-			}
+			return this.spawnInRegion(shopkeeper);
 		} else {
 			// Update the shopkeeper's spawn state (e.g. remove it from the queue if it is already
 			// queued, or reset its respawn-pending state, e.g. if the shopkeeper was previously
@@ -382,6 +381,48 @@ public class ShopkeeperSpawner {
 		// is currently being saved, it might actually need to be despawned first and then wait for
 		// the world save respawn. This method takes care of these aspects:
 		this.spawnShopkeeper(shopkeeper, true);
+	}
+
+	// Spawns the shopkeeper immediately if its region can be accessed from the current thread.
+	// Otherwise, this schedules the spawning.
+	private SpawnResult spawnInRegion(AbstractShopkeeper shopkeeper) {
+		ChunkCoords chunkCoords = Unsafe.assertNonNull(shopkeeper.getLastChunkCoords());
+		World world = RegionThreading.isRegionized()
+				? Bukkit.getWorld(chunkCoords.getWorldName())
+				: null;
+		if (world == null || RegionThreading.isOwned(
+				world,
+				chunkCoords.getChunkX(),
+				chunkCoords.getChunkZ()
+		)) {
+			return this.doSpawnShopkeeper(shopkeeper)
+					? SpawnResult.SPAWNED
+					: SpawnResult.SPAWNING_FAILED;
+		}
+
+		this.updateSpawnState(shopkeeper, State.DESPAWNED);
+		// Skip if the chunk has been unloaded just now: The shopkeeper is about to be deactivated.
+		if (!chunkCoords.isChunkLoaded()) {
+			return SpawnResult.SPAWNING_FAILED;
+		}
+
+		this.updateSpawnState(shopkeeper, State.PENDING_REGION_SPAWN);
+		RegionThreading.runAtChunk(
+				plugin,
+				world,
+				chunkCoords.getChunkX(),
+				chunkCoords.getChunkZ(),
+				() -> {
+					// Skip if the shopkeeper has been spawned, despawned, or moved in the meantime:
+					if (!shopkeeper.isValid() || !shopkeeper.isActive()) return;
+					if (getSpawnState(shopkeeper) != State.PENDING_REGION_SPAWN) return;
+
+					// This checks again if we can access the shopkeeper's current region:
+					this.spawnInRegion(shopkeeper);
+				},
+				1L
+		);
+		return SpawnResult.AWAITING_REGION_SPAWN;
 	}
 
 	// Returns true on success.
@@ -546,6 +587,7 @@ public class ShopkeeperSpawner {
 			switch (result) {
 			case SPAWNED:
 			case QUEUED:
+			case AWAITING_REGION_SPAWN:
 				spawned++;
 				break;
 			case AWAITING_WORLD_SAVE_RESPAWN:

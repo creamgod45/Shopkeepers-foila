@@ -42,6 +42,7 @@ import de.blablubbabc.commons.debug.Debug;
 import de.blablubbabc.commons.logging.Log;
 import de.blablubbabc.commons.util.bukkit.PermissionUtils;
 import de.blablubbabc.commons.util.bukkit.PluginUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.SchedulerUtils;
 import de.blablubbabc.commons.util.bukkit.SingletonTask;
 import de.blablubbabc.commons.util.java.ConversionUtils;
@@ -202,7 +203,7 @@ public class SKShopkeeperStorage implements ShopkeeperStorage {
 		private static final long PERIOD_TICKS = 6000L; // 5 minutes
 
 		void start() {
-			Bukkit.getScheduler().runTaskTimer(plugin, this, PERIOD_TICKS, PERIOD_TICKS);
+			RegionThreading.runGlobalTimer(plugin, this, PERIOD_TICKS, PERIOD_TICKS);
 		}
 
 		@Override
@@ -680,6 +681,10 @@ public class SKShopkeeperStorage implements ShopkeeperStorage {
 	// currently process.
 	@Override
 	public boolean isDirty() {
+		return RegionThreading.call(this::checkDirty);
+	}
+
+	private boolean checkDirty() {
 		assert !saveTask.isPostProcessing();
 
 		// Explicit save request pending:
@@ -774,6 +779,11 @@ public class SKShopkeeperStorage implements ShopkeeperStorage {
 	 */
 	public void markDirty(AbstractShopkeeper shopkeeper) {
 		Validate.notNull(shopkeeper, "shopkeeper is null");
+		if (!RegionThreading.isLockHeld()) {
+			RegionThreading.run(() -> this.markDirty(shopkeeper));
+			return;
+		}
+
 		Validate.isTrue(shopkeeper.isValid(), "shopkeeper is invalid");
 		assert !unsavedDeletedShopkeepers.contains(shopkeeper.getId());
 		assert !shopkeepersToDelete.contains(shopkeeper);
@@ -842,16 +852,18 @@ public class SKShopkeeperStorage implements ShopkeeperStorage {
 		if (Settings.saveInstantly) {
 			this.saveNow();
 		} else {
-			this.requestSave();
+			RegionThreading.run(this::requestSave);
 		}
 	}
 
 	@Override
 	public void saveDelayed() {
-		this.requestSave();
-		if (Settings.saveInstantly && delayedSaveTask == null) {
-			new DelayedSaveTask().start();
-		} // Else: The periodic save task will trigger a save at some point.
+		RegionThreading.run(() -> {
+			this.requestSave();
+			if (Settings.saveInstantly && delayedSaveTask == null) {
+				new DelayedSaveTask().start();
+			} // Else: The periodic save task will trigger a save at some point.
+		});
 	}
 
 	private class DelayedSaveTask implements Runnable {
@@ -870,21 +882,23 @@ public class SKShopkeeperStorage implements ShopkeeperStorage {
 
 	@Override
 	public void saveNow() {
-		this.doSave(true);
+		RegionThreading.run(() -> this.doSave(true));
 	}
 
 	@Override
 	public void saveImmediate() {
-		this.doSave(false);
+		RegionThreading.run(() -> this.doSave(false));
 	}
 
 	@Override
 	public void saveIfDirtyAndAwaitCompletion() {
-		if (this.isDirty()) {
-			this.saveImmediate();
-		} else {
-			saveTask.awaitExecutions();
-		}
+		RegionThreading.run(() -> {
+			if (this.isDirty()) {
+				this.saveImmediate();
+			} else {
+				saveTask.awaitExecutions();
+			}
+		});
 	}
 
 	private void doSave(boolean async) {

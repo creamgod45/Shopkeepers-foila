@@ -86,7 +86,7 @@ public class SnowmanShop extends SKLivingShopObject<Snowman> {
 	}
 
 	private void applyPumpkinHead() {
-		Snowman entity = this.getEntity();
+		Snowman entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setDerp(!this.hasPumpkinHead());

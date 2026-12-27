@@ -1,6 +1,5 @@
 package de.blablubbabc.commons.input.chat;
 
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -12,6 +11,7 @@ import org.bukkit.plugin.Plugin;
 import de.blablubbabc.commons.input.InputManager;
 import de.blablubbabc.commons.input.InputRequest;
 import de.blablubbabc.commons.util.bukkit.EventUtils;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 
 /**
  * Manages requests for chat input from players.
@@ -26,7 +26,7 @@ public class ChatInput extends InputManager<String> implements Listener {
 	@Override
 	public void onEnable() {
 		super.onEnable();
-		Bukkit.getPluginManager().registerEvents(this, plugin);
+		EventUtils.registerEvents(this, plugin);
 		// Ensure that our chat event handler is always executed first:
 		// Otherwise, we might run into conflicts with other chat plugins that also use the lowest
 		// event priority and that might modify the chat message before we were able to process it
@@ -60,6 +60,6 @@ public class ChatInput extends InputManager<String> implements Listener {
 		String message = event.getMessage();
 
 		// Process the request on the server's main thread:
-		Bukkit.getScheduler().runTask(plugin, () -> request.onInput(message));
+		RegionThreading.runForEntity(plugin, player, () -> request.onInput(message), 0L);
 	}
 }

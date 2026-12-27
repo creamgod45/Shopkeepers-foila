@@ -117,7 +117,7 @@ public class TropicalFishShop extends SKLivingShopObject<TropicalFish> {
 	}
 
 	private void applyPattern() {
-		TropicalFish entity = this.getEntity();
+		TropicalFish entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setPattern(this.getPattern());
@@ -172,7 +172,7 @@ public class TropicalFishShop extends SKLivingShopObject<TropicalFish> {
 	}
 
 	private void applyBodyColor() {
-		TropicalFish entity = this.getEntity();
+		TropicalFish entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setBodyColor(this.getBodyColor());
@@ -220,7 +220,7 @@ public class TropicalFishShop extends SKLivingShopObject<TropicalFish> {
 	}
 
 	private void applyPatternColor() {
-		TropicalFish entity = this.getEntity();
+		TropicalFish entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setPatternColor(this.getPatternColor());

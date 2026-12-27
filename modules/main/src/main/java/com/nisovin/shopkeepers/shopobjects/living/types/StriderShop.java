@@ -85,7 +85,7 @@ public class StriderShop extends BabyableShop<Strider> {
 	}
 
 	private void applySaddle() {
-		Strider entity = this.getEntity();
+		Strider entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setSaddle(this.hasSaddle());

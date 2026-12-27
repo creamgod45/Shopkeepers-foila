@@ -14,6 +14,8 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 
 import de.blablubbabc.commons.bootstrap.BlaCommons;
 import de.blablubbabc.commons.logging.Log;
+import de.blablubbabc.commons.text.util.TextHelpers;
+import de.blablubbabc.commons.util.bukkit.RegionThreading;
 import de.blablubbabc.commons.util.bukkit.SchedulerUtils;
 import de.blablubbabc.commons.util.java.Unsafe;
 import de.blablubbabc.commons.util.java.Validate;
@@ -228,6 +230,9 @@ public final class UISessionManager {
 	 * {@link SessionHandler#canOpenUI(ViewProvider, Player, boolean, UIState) request}. Otherwise,
 	 * any previous UI session of the player is ended and a new UI session is started for the newly
 	 * created {@link View}.
+	 * <p>
+	 * On {@link RegionThreading#isRegionized() regionized servers}, if the player cannot be accessed
+	 * from the current thread, the request is processed later and this returns <code>true</code>.
 	 * 
 	 * @param viewProvider
 	 *            the view provider, not <code>null</code>
@@ -251,9 +256,29 @@ public final class UISessionManager {
 		String uiIdentifier = uiType.getIdentifier();
 		String playerName = player.getName();
 
+		if (!RegionThreading.isOwned(player)) {
+			return RegionThreading.runForEntity(
+					BlaCommons.getPlugin(),
+					player,
+					() -> this.requestUI(viewProvider, player, silentRequest, uiState),
+					1L
+			) != null;
+		}
+
 		if (!player.isValid()) {
 			Log.debug(() -> "Player " + playerName + " cannot open UI '" + uiIdentifier
 					+ "': Player not connected.");
+			return false;
+		}
+
+		// The context object might be located in another region, or no longer exist by now:
+		var viewContext = viewProvider.getContext();
+		if (RegionThreading.isRegionized() && !viewContext.isValid()) {
+			Log.debug(() -> "Player " + playerName + " cannot open UI '" + uiIdentifier
+					+ "': The view context is not valid.");
+			if (!silentRequest) {
+				TextHelpers.sendMessage(player, viewContext.getNoLongerValidMessage());
+			}
 			return false;
 		}
 
@@ -430,7 +455,11 @@ public final class UISessionManager {
 				+ "' ended for player " + session.getPlayer().getName() + ".");
 		session.onSessionEnd(); // Invalidate the session
 		sessionHandler.onSessionEnded(session);
-		session.onInventoryClose(closeEvent); // Inform the view
+		// Inform the view:
+		// On regionized servers, the player might close the inventory while the session is about to be
+		// aborted, for example because the shopkeeper was deleted by the thread of another region.
+		boolean aborted = RegionThreading.isRegionized() && session.isAbortPending();
+		session.onInventoryClose(aborted ? null : closeEvent);
 	}
 
 	// Called by View.
@@ -439,8 +468,47 @@ public final class UISessionManager {
 		if (!uiSession.isValid()) return;
 
 		Player player = uiSession.getPlayer();
+		if (!RegionThreading.isOwned(player)) {
+			// Block any further interactions until we can close the UI:
+			uiSession.setAbortPending();
+			RegionThreading.runForEntity(
+					BlaCommons.getPlugin(),
+					player,
+					() -> this.abort(uiSession),
+					1L
+			);
+			return;
+		}
+
 		this.endUISession(player, null);
 		player.closeInventory();
+	}
+
+	// Ends the UI session immediately, even if we cannot close the player's inventory immediately.
+	private void abortImmediately(View uiSession) {
+		Player player = uiSession.getPlayer();
+		if (RegionThreading.isOwned(player) && !RegionThreading.isRegionizedShutdown()) {
+			this.abort(uiSession);
+			return;
+		}
+
+		this.endUISession(player, null);
+		// During shutdown, the inventories are closed by the server.
+		RegionThreading.cleanUpEntity(BlaCommons.getPlugin(), player, () -> {
+			if (uiSession.hasInventoryView()
+					&& player.getOpenInventory() == uiSession.getInventoryView()) {
+				player.closeInventory();
+			}
+		});
+	}
+
+	/**
+	 * {@link View#deactivateUI() Deactivates} all UIs and {@link View#abort() aborts} the UI
+	 * sessions after a short delay (within the next tick).
+	 */
+	public void abortUISessionsDelayed() {
+		// Copy to prevent concurrent modifications:
+		new ArrayList<>(this.getUISessions()).forEach(View::abortDelayed);
 	}
 
 	/**
@@ -450,7 +518,7 @@ public final class UISessionManager {
 	 */
 	public void abortUISessions() {
 		// Copy to prevent concurrent modifications:
-		new ArrayList<>(this.getUISessions()).forEach(View::abort);
+		new ArrayList<>(this.getUISessions()).forEach(this::abortImmediately);
 		assert uiSessions.isEmpty();
 	}
 
@@ -529,7 +597,7 @@ public final class UISessionManager {
 		assert contextObject != null;
 		uiSessionsView.forEach(uiSession -> {
 			if (uiSession.getContext().getObject() == contextObject) {
-				uiSession.deactivateUI();
+				uiSession.setAbortPending();
 			}
 		});
 	}
@@ -539,7 +607,7 @@ public final class UISessionManager {
 		uiSessionsView.forEach(uiSession -> {
 			if (uiSession.getContext().getObject() == contextObject
 					&& uiSession.getUIType() == uiType) {
-				uiSession.deactivateUI();
+				uiSession.setAbortPending();
 			}
 		});
 	}

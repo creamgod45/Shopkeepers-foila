@@ -109,7 +109,7 @@ public class BabyableShop<E extends Ageable> extends SKLivingShopObject<E> {
 
 	private void applyBaby() {
 		if (!this.isBabyable()) return;
-		@Nullable E entity = this.getEntity();
+		@Nullable E entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		if (this.isBaby()) {

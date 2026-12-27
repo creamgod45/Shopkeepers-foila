@@ -10,6 +10,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 
 import com.nisovin.shopkeepers.api.ShopkeepersPlugin;
 import com.nisovin.shopkeepers.config.Settings;
+import com.nisovin.shopkeepers.container.ShopContainers;
 import com.nisovin.shopkeepers.lang.Messages;
 import com.nisovin.shopkeepers.ui.trading.Trade;
 import com.nisovin.shopkeepers.ui.trading.TradingContext;
@@ -90,6 +91,13 @@ public class PlayerShopTradingView extends TradingView {
 						+ Unsafe.assertNonNull(memberPlayer.getName()));
 				return false;
 			}
+		}
+
+		// The regions of the player and the shop's containers might have been split in the meantime:
+		if (!ShopContainers.areAllAccessible(shopkeeper)) {
+			TextHelpers.sendMessage(tradingPlayer, Messages.shopContainerNotAccessible);
+			this.debugPreventedTrade("Shop containers are located in another region.");
+			return false;
 		}
 
 		// Setup common state information for handling this trade:

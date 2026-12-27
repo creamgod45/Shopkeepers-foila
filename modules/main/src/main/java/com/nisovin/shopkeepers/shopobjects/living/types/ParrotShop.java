@@ -88,7 +88,7 @@ public class ParrotShop extends SittableShop<Parrot> {
 	}
 
 	private void applyVariant() {
-		Parrot entity = this.getEntity();
+		Parrot entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setVariant(this.getVariant());

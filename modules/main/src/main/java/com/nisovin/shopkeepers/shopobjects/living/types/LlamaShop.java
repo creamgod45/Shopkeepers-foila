@@ -119,7 +119,7 @@ public class LlamaShop<E extends Llama> extends ChestedHorseShop<E> {
 	}
 
 	private void applyColor() {
-		@Nullable E entity = this.getEntity();
+		@Nullable E entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setColor(this.getColor());
@@ -186,7 +186,7 @@ public class LlamaShop<E extends Llama> extends ChestedHorseShop<E> {
 	}
 
 	private void applyCarpetColor() {
-		@Nullable E entity = this.getEntity();
+		@Nullable E entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		// The carpet uses the body equipment slot. If a non-empty equipment item is set, e.g. via

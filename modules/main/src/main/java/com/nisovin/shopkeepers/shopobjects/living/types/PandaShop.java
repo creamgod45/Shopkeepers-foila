@@ -87,7 +87,7 @@ public class PandaShop extends BabyableShop<Panda> {
 	}
 
 	private void applyGene() {
-		Panda entity = this.getEntity();
+		Panda entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		Panda.Gene gene = this.getGene();

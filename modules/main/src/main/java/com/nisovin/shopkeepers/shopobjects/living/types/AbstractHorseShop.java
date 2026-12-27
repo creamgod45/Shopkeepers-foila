@@ -102,7 +102,7 @@ public class AbstractHorseShop<E extends AbstractHorse> extends BabyableShop<E> 
 	private void applySaddle() {
 		if (!EquipmentUtils.supportsSaddle(this.getEntityType())) return;
 
-		AbstractHorse entity = this.getEntity();
+		AbstractHorse entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		var saddleItem = this.hasSaddle() ? new ItemStack(Material.SADDLE) : null;

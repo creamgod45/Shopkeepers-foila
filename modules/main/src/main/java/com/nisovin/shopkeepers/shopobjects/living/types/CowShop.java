@@ -88,7 +88,7 @@ public class CowShop extends BabyableShop<Cow> {
 	}
 
 	private void applyVariant() {
-		Cow entity = this.getEntity();
+		Cow entity = this.getEntityForUpdate();
 		if (entity == null) return; // Not spawned
 
 		entity.setVariant(this.getVariant());
