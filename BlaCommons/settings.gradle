@@ -1,0 +1,22 @@
+rootProject.name = 'blacommons'
+
+def subprojects = [
+	'external-annotations',
+	'core',
+	'paper',
+	'bukkit',
+	'text',
+	'data',
+	'config',
+	'commands',
+	'ui',
+	'input',
+	'test',
+	'sample'
+]
+
+subprojects.each { subproject ->
+	include subproject
+	project(":${subproject}").projectDir = file("modules/${subproject}")
+	project(":${subproject}").name = "blacommons-${subproject}"
+}
