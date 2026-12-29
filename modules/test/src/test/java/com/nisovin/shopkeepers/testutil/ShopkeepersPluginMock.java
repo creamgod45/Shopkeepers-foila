@@ -15,6 +15,7 @@ import com.nisovin.shopkeepers.compat.Compat;
 import com.nisovin.shopkeepers.internals.SKApiInternals;
 
 import de.blablubbabc.commons.logging.Log;
+import de.blablubbabc.commons.testing.proxy.ProxyHandler;
 
 /**
  * Mocks the Shopkeepers plugin functionality that is required during tests.

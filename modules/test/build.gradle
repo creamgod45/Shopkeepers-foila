@@ -8,6 +8,7 @@ dependencies {
 	testImplementation project(':shopkeepers-main')
 	testImplementation project(path: ':shopkeepers-v1_21_R5')
 	testImplementation libs.spigot.api
+	testImplementation libs.blacommons.testing
 	testImplementation libs.junit
 	testImplementation libs.hamcrest
 	(testImplementation libs.craftbukkit) {

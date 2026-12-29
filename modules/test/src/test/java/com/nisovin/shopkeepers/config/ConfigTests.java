@@ -1,6 +1,6 @@
 package com.nisovin.shopkeepers.config;
 
-import static com.nisovin.shopkeepers.testutil.matchers.IsDataFuzzyEqual.*;
+import static de.blablubbabc.commons.testing.matchers.IsDataFuzzyEqual.*;
 
 import java.io.IOException;
 import java.io.InputStream;
