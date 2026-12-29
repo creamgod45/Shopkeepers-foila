@@ -1,9 +1,27 @@
 # Changelog
 Date format: (YYYY-MM-DD)  
 
-## v2.1.3 (TBA)
+## v2.1.5 (TBA)
 ### Lowest supported MC version: 1.21.5
 
+
+## v2.1.4 (2026-12-29)
+### Lowest supported MC version: 1.21.5
+
+* Add the `testing` module (`blacommons-testing`) with reusable helpers for the tests of plugins.
+  * `ProxyHandler`: Implements an interface via proxies that delegate method calls to registered handlers.
+  * `RandomTestUtils`, `CommandTestUtils` and the `IsDataFuzzyEqual` matcher, moved from the library's own tests.
+  * Depends on all library modules, JUnit and Hamcrest.
+* Bukkit: Add `TransformationUtils.getRotation(yaw, pitch, roll)`.
+* Data: Add `BlockDataSerializers.DEFAULT`, which stores block data in Minecraft's command format, e.g. `minecraft:redstone_lamp[lit=true]`.
+* Data: Add `ItemStackSerializers.COMMAND_FORMAT`, which stores the type and components of an item in Minecraft's command format, e.g. `minecraft:diamond_sword[minecraft:damage=5]`. The amount is not stored.
+  * `ItemStackSerializers.Unmodifiable.COMMAND_FORMAT` does the same for `UnmodifiableItemStack` values.
+* Data: Add `DoubleRangeValidators` and `IntRangeValidators` with `POSITIVE`, `NON_NEGATIVE` and `bounded` validators for `DoubleRange` and `IntRange` values.
+
+## v2.1.3 (2026-12-28)
+### Lowest supported MC version: 1.21.5
+
+* Bukkit: Add `SoftLocation` and `MutableSoftLocation`: Like `BlockLocation`, but with precise coordinates, yaw and pitch.
 
 ## v2.1.2 (2026-12-23)
 ### Lowest supported MC version: 1.21.5

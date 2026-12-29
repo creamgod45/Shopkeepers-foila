@@ -64,6 +64,8 @@ When updating to a new Minecraft/server version, follow the dedicated `Update-Ch
 - We store line endings as LF inside the Git repository, but check them out as CRLF on Windows (`autocrlf=true`).
   - You might be running inside a Linux sandbox/container. I still want you to create and edit files with CRLF line endings so they correctly show up with CRLF line endings on my host system.
   - When you are running inside a Linux sandbox/container, consider configuring Git `autocrlf=true` for commands like `git diff` to properly ignore line ending differences.
-- After code changes, check each newly added method: Does a similar helper already exist (e.g. in the `util` packages)? Or is it general enough to be moved into a helper class?
+- After code changes, check the newly added code:
+  - Does a similar helper method already exist (e.g. in the `util` packages)? Or is a new method general enough to be moved into a helper class?
+  - Is it placed next to related code? Do not separate code that belongs together (e.g. a method and its helpers).
 - Whenever you generated new code or created new files, manually verify afterwards that CRLF line endings and UTF-8 encoding is used.
 

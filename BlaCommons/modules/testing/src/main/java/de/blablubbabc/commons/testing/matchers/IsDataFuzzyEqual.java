@@ -1,4 +1,4 @@
-package com.nisovin.shopkeepers.testutil.matchers;
+package de.blablubbabc.commons.testing.matchers;
 
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.hamcrest.BaseMatcher;
